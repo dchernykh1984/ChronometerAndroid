@@ -35,7 +35,8 @@ setting under `app/src/androidTest`; the strings in three languages.
 
 **Project Type**: mobile application.
 
-**Performance Goals**: none new: one field in a request, one small file written on a change, never on a press.
+**Performance Goals**: none new: one field in a request; one small file written by a writer of its own, which a press
+never waits for.
 
 **Constraints**: a cutoff is in Room before anything else, and nothing this feature does decides whether a
 cutoff exists or slows recording (constitution II, IV).
@@ -49,11 +50,11 @@ cutoff exists or slows recording (constitution II, IV).
 | Principle | How the plan keeps it |
 | --- | --- |
 | I. Cutoffs only | The app only says how far it is trusted; the choice is the protocol generator's. |
-| II. Durable first | The sidecar is written apart from the snapshot and never on a press; its failure is the same non-blocking diagnostic a failed file write is today. |
+| II. Durable first | The sidecar is written by a writer of its own, apart from the snapshot and never under `mutationMutex`; a press only compares values in memory. Its failure is a warning of its own, which never says a cutoff was not saved. |
 | III. Offline first | The priority is kept on the phone and in the folder; the upload only carries it, when the network allows. |
 | IV. Nothing stops the referee | The setting is on the settings screen; a change of it enqueues an upload, never waits for one. |
 | V. Formats are a shared contract | `results.txt` and its lines do not change; the sidecar is the shared contract every timing program writes. |
-| VI. Three languages | The setting's label, hint and refusal in `values`, `values-ru`, `values-kk`. |
+| VI. Three languages | The setting's label, hint and refusal, and the sidecar's warning, in `values`, `values-ru`, `values-kk`. |
 | VII. The pinned toolchain stays pinned | No dependency added or bumped. |
 | VIII. Proven by tests, plainly recorded | Each part has its test; one-line commits, a pull request, no AI credit. |
 
@@ -89,6 +90,7 @@ app/src/main/kotlin/com/dchernykh/chronometer/
   ui/ChronometerViewModel.kt    + saveSettings compares the four settings before and after; init runs the start's
                                 checks (the sidecar, a priority the site lacks)
   ui/SettingsScreen.kt          + the "Priority" field with its hint; Save off for a value out of range
+  ui/MainScreen.kt              + the sidecar's warning, beside the file warning and apart from it
 app/src/main/res/values*/strings.xml   + the words, in three languages
 docs/server-protocol.md         + the field; the revision rises after a change of the priority too
 docs/storage-access-decision.md + the third file the app writes in the folder
