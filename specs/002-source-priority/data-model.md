@@ -4,12 +4,13 @@
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| priority | Int 1-99 | 50 by default; kept through restart, update and "New competition" |
+| priority | Int 1-99 | 50 by default; a stored value outside the range reads as 50; kept through restart, update and "New competition" |
+| sentPriority | Int, none | the priority of the last upload the site answered with success (R2) |
 
 ## Sidecar (`<folder>/results.source.txt`)
 
 ```text
-device_id=<deviceUuid>
+device_id=<deviceUuid, trimmed, without # and line breaks>
 priority=<priority>
 stream=crossings
 point=<pointNumber>

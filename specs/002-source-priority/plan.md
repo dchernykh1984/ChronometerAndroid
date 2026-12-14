@@ -9,8 +9,8 @@
 ## Summary
 
 The app gets one more setting, its priority -- a whole number 1-99, 50 by default, a smaller one the more
-trusted --, sends it with every upload of its snapshot, uploads again when it changes, and writes it with its
-device id and point into `<folder>/results.source.txt` beside `results.txt`, so a meeting run from files has
+trusted --, sends it with every upload of its snapshot, uploads again when it changes until the site has it, and
+writes it with its device id and point into `<folder>/results.source.txt` beside `results.txt`, so a meeting run from files has
 priorities too. The rules are the desktop chronometer's (ChronometerPython `specs/004-source-priority/`); the
 sidecar's format is the protocol generator's contract (FinishProtocolGeneratorPython
 `specs/002-source-priorities/contracts/local-sources.md`); the upload's field is the site's (cycling-site
@@ -35,7 +35,7 @@ setting under `app/src/androidTest`; the strings in three languages.
 
 **Project Type**: mobile application.
 
-**Performance Goals**: none new: one field in a request, one small file written with each snapshot.
+**Performance Goals**: none new: one field in a request, one small file written on a change, never on a press.
 
 **Constraints**: a cutoff is in Room before anything else, and nothing this feature does decides whether a
 cutoff exists or slows recording (constitution II, IV).
@@ -49,7 +49,7 @@ cutoff exists or slows recording (constitution II, IV).
 | Principle | How the plan keeps it |
 | --- | --- |
 | I. Cutoffs only | The app only says how far it is trusted; the choice is the protocol generator's. |
-| II. Durable first | The sidecar is written after the snapshot, apart from it, and its failure is the same non-blocking diagnostic a failed file write is today. |
+| II. Durable first | The sidecar is written apart from the snapshot and never on a press; its failure is the same non-blocking diagnostic a failed file write is today. |
 | III. Offline first | The priority is kept on the phone and in the folder; the upload only carries it, when the network allows. |
 | IV. Nothing stops the referee | The setting is on the settings screen; a change of it enqueues an upload, never waits for one. |
 | V. Formats are a shared contract | `results.txt` and its lines do not change; the sidecar is the shared contract every timing program writes. |
@@ -82,11 +82,14 @@ app/src/main/kotlin/com/dchernykh/chronometer/
   net/UploadClient.kt           + "priority" in buildPayload
   work/UploadWorker.kt          + passes it
   io/BackupWriter.kt            + results.source.txt, written atomically after each snapshot
-  data/CutoffRepository.kt      + a change of the priority, the point or the device id: a new revision, the snapshot
-                                and its sidecar written again, an upload enqueued
-  ui/SettingsScreen.kt          + the "Priority" field with its hint
+  data/CutoffRepository.kt      + settingsChanged(before, after): a new revision and an upload for a new priority,
+                                the sidecar for a new priority, point or device id; sentPriority after an answer
+  ui/ChronometerViewModel.kt    + saveSettings compares the three settings before and after, as it compares the folder
+  ui/SettingsScreen.kt          + the "Priority" field with its hint; Save off for a value out of range
 app/src/main/res/values*/strings.xml   + the words, in three languages
-docs/server-protocol.md         + the field
+docs/server-protocol.md         + the field; the revision rises after a change of the priority too
+docs/storage-access-decision.md + the third file the app writes in the folder
+docs/state-persistence.md       + the priority among the settings
 README.md                       + the setting and the file
 app/src/test, app/src/androidTest     + the tests
 ```
