@@ -14,35 +14,48 @@ Facts about the app are from its code on 2026-12-14 (main 779f19b).
 
 ## R2. Where a change is caught, and what it sends
 
-- **Decision**: `ChronometerViewModel.saveSettings` compares the priority, the point and the device id before and
-  after the save, as it compares the folder today, and calls a new repository entry,
+- **Decision**: `ChronometerViewModel.saveSettings` compares the priority, the point, the device id and the folder
+  before and after the save, as it compares the folder today. `SettingsStore.save` raises `client_revision` in the
+  same `prefs.edit` when the priority changes, so no upload carries the new number at an old revision (the site
+  keeps its stored priority for a repeat at the same revision). Then a new repository entry,
   `CutoffRepository.settingsChanged(before, after)`, under `mutationMutex`:
-  - **the priority changed**: the next revision and an upload enqueued -- the items the same, so the site takes the
-    new number with the larger revision. No snapshot and no backup file are written: no cutoff changed, and
-    `backup/<id>-N.txt` names an edit of a cutoff (README);
-  - **the priority, the point or the device id changed**: the sidecar is written again (R3).
-- **A priority the site has not taken**: the app keeps `sentPriority`, the number of the last upload the site
-  answered with success. At start, and after each answer, a configured upload whose `sentPriority` differs from the
-  setting enqueues one with the next revision -- a priority saved just before the app was killed, before its
-  follow-up ran, still reaches the site, and the app never shows "sent" for a number the site does not have.
-- **The point and the device id** reach the site with the next upload, as today; a save does not send them by
-  itself (`uploadPendingCutoffs` keeps its revision, as today).
+  - **the priority changed**: an upload enqueued, the items the same, so the site takes the new number with the
+    larger revision. No snapshot and no backup file are written: no cutoff changed, and `backup/<id>-N.txt` names
+    an edit of a cutoff (README);
+  - **the priority, the point, the device id or the folder changed**: the sidecar is due again (R3).
+- **The save itself** goes on sending the snapshot as today (`uploadPendingCutoffs`, at the revision it holds),
+  which carries the point and the device id; they get no new revision of their own.
+- **What the site took**: `sentPriority`, a key of its own in the preferences -- not a field of `Settings`, whose
+  draft on the settings screen would write a stale one back --, set by `UploadWorker` after a success to the
+  priority that upload carried (from its payload), through the repository.
+- **After a success only**: when the setting differs from what that upload carried, the worker raises the revision
+  and enqueues the next upload with `ExistingWorkPolicy.APPEND_OR_REPLACE`, so the work running is not cancelled.
+  A failure keeps today's WorkManager backoff, and a refusal today's stop: nothing loops.
+- **At start** (the view model's `init`, beside `chips.ensureMap()`): a configured upload that would send a
+  snapshot, whose `sentPriority` is set and differs from the setting, enqueues one with the next revision -- a
+  priority saved just before the app was killed still reaches the site.
+- **The empty-snapshot rule stands**: with no cutoffs and no deletion nothing is sent; the priority goes with the
+  first cutoff, and the start's check does nothing.
 - **Why**: FR-003, FR-004; the revision never goes back (`docs/server-protocol.md`), so a new one carries a change of
   the priority alone.
 
 ## R3. The sidecar
 
 - **Decision**: `<folder>/results.source.txt` -- `device_id` (trimmed, `#` and line breaks dropped, as the contract
-  asks), `priority`, `stream=crossings`, `point` -- written atomically by `BackupWriter`:
-  - at start, when `results.txt` is in the folder and the sidecar is missing or names other values than the
-    settings;
-  - after a change of the priority, the point or the device id (R2);
-  - after the folder's path changes, beside the new `results.txt`;
+  asks), `priority`, `stream=crossings`, `point` -- written atomically by `BackupWriter`, in a coroutine of its own
+  launched apart from the press, never under `mutationMutex`:
+  - at start, when `results.txt` is in the folder and the sidecar is missing or names other values;
+  - after a snapshot whose folder's sidecar this run has not written with the current values -- kept in memory, so
+    a press compares values and writes nothing more: the first `results.txt` of a fresh folder or of a new one gets
+    its sidecar with its first snapshot;
+  - at once after a change of the priority, the point, the device id or the folder (R2), when `results.txt` is in
+    the folder; else with the first snapshot there;
   - after "New competition", which empties `results.txt` in place (`resetResults`) and resets the point to 0
     (`resetForNewCompetition`): the sidecar is not set aside with `start.txt` and the raw files (`SET_ASIDE`) and
     names the new point.
-  Not on every press: a press takes `mutationMutex`, and the next tap's insert waits on it.
-- **A failure** to write it is the diagnostic a failed file write is today; the cutoff is already in Room.
+- **A failure** to write it is a warning of its own, not the backup's (`backupFailed`, which the next press
+  clears): it stays until a write succeeds, and the write is tried again with the next snapshot and at start. The
+  cutoff is already in Room.
 - **Why**: FR-007, at the moments the generator's contract and the desktop chronometer name.
 
 ## R4. The time of a cutoff
