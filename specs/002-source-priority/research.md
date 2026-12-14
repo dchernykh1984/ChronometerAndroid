@@ -27,7 +27,9 @@ Facts about the app are from its code on 2026-12-14 (main 779f19b).
   which carries the point and the device id; they get no new revision of their own.
 - **What the site took**: `sentPriority`, a key of its own in the preferences -- not a field of `Settings`, whose
   draft on the settings screen would write a stale one back --, set by `UploadWorker` after a success to the
-  priority that upload carried (from its payload), through the repository.
+  priority that upload carried (from its payload), through the repository. The worker takes the settings and the
+  revision from one read of the preferences (`prefs.all`), so a save landing between two reads never sends the old
+  number at the new revision.
 - **After a success only**: when the setting differs from what that upload carried, the worker raises the revision
   and enqueues the next upload with `ExistingWorkPolicy.APPEND_OR_REPLACE`, so the work running is not cancelled.
   A failure keeps today's WorkManager backoff, and a refusal today's stop: nothing loops.
@@ -42,8 +44,10 @@ Facts about the app are from its code on 2026-12-14 (main 779f19b).
 ## R3. The sidecar
 
 - **Decision**: `<folder>/results.source.txt` -- `device_id` (trimmed, `#` and line breaks dropped, as the contract
-  asks), `priority`, `stream=crossings`, `point` -- written atomically by `BackupWriter`, in a coroutine of its own
-  launched apart from the press, never under `mutationMutex`:
+  asks), `priority`, `stream=crossings`, `point` -- written atomically by `BackupWriter` through one writer of its
+  own: a coroutine in a scope of the repository's own (as `ClockKeeper` and `SourceController` keep theirs), never
+  under `mutationMutex`, taking requests one at a time and writing the values current when it writes -- two writes
+  never share `BackupWriter`'s temporary file, and an older one never lands last. It is asked:
   - at start, when `results.txt` is in the folder and the sidecar is missing or names other values;
   - after a snapshot whose folder's sidecar this run has not written with the current values -- kept in memory, so
     a press compares values and writes nothing more: the first `results.txt` of a fresh folder or of a new one gets
@@ -53,9 +57,9 @@ Facts about the app are from its code on 2026-12-14 (main 779f19b).
   - after "New competition", which empties `results.txt` in place (`resetResults`) and resets the point to 0
     (`resetForNewCompetition`): the sidecar is not set aside with `start.txt` and the raw files (`SET_ASIDE`) and
     names the new point.
-- **A failure** to write it is a warning of its own, not the backup's (`backupFailed`, which the next press
-  clears): it stays until a write succeeds, and the write is tried again with the next snapshot and at start. The
-  cutoff is already in Room.
+- **A failure** to write it is a warning of its own on the main screen, in the three languages, not the backup's
+  (`backupFailed`, which the next press clears, and whose words say a cutoff was not saved): it stays until a write
+  succeeds, and the write is tried again with the next snapshot and at start. The cutoff is already in Room.
 - **Why**: FR-007, at the moments the generator's contract and the desktop chronometer name.
 
 ## R4. The time of a cutoff
