@@ -79,8 +79,10 @@ specs/002-source-priority/
 ```text
 app/src/main/kotlin/com/dchernykh/chronometer/
   data/Settings.kt              + priority, its default and range
-  data/SettingsStore.kt         + its key, kept by resetForNewCompetition; the revision raised in the same edit as a
-                                new priority; sentPriority, a key outside Settings
+  data/SettingsStore.kt         + its key, kept by resetForNewCompetition; the revision raised and sentPriority
+                                marked unknown in the same edit as a new priority; sentPriority, a key outside
+                                Settings; one read of the settings and the revision together (`prefs.all`) for the
+                                worker
   net/UploadClient.kt           + "priority" in buildPayload
   work/UploadWorker.kt          + passes it; after a success, sentPriority and, for a newer setting, the next upload
                                 appended
@@ -88,12 +90,14 @@ app/src/main/kotlin/com/dchernykh/chronometer/
   data/CutoffRepository.kt      + settingsChanged(before, after): an upload for a new priority; the sidecar due for a
                                 new priority, point, device id or folder, written apart from the press; its warning
   ui/ChronometerViewModel.kt    + saveSettings compares the four settings before and after; init runs the start's
-                                checks (the sidecar, a priority the site lacks)
+                                checks (the sidecar, a priority the site lacks); the sidecar warning's state for the
+                                main screen
   ui/SettingsScreen.kt          + the "Priority" field with its hint; Save off for a value out of range
   ui/MainScreen.kt              + the sidecar's warning, beside the file warning and apart from it
 app/src/main/res/values*/strings.xml   + the words, in three languages
 docs/server-protocol.md         + the field; the revision rises after a change of the priority too
-docs/storage-access-decision.md + the third file the app writes in the folder
+docs/storage-access-decision.md + the sidecar among the files the app writes in the folder (results, start list,
+                                chip reads, beam breaks)
 docs/state-persistence.md       + the priority among the settings
 README.md                       + the setting and the file
 app/src/test, app/src/androidTest     + the tests

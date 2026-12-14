@@ -32,10 +32,14 @@ Facts about the app are from its code on 2026-12-14 (main 779f19b).
   number at the new revision.
 - **After a success only**: when the setting differs from what that upload carried, the worker raises the revision
   and enqueues the next upload with `ExistingWorkPolicy.APPEND_OR_REPLACE`, so the work running is not cancelled.
-  A failure keeps today's WorkManager backoff, and a refusal today's stop: nothing loops.
+  A failure retries with a linear backoff from 30 s (set on the work, where today WorkManager's default doubles to
+  five hours), and from the tenth try the worker ends and enqueues the next with a five-minute delay, so no pause
+  is longer than the desktop's five minutes; a refusal keeps today's stop: nothing loops.
 - **At start** (the view model's `init`, beside `chips.ensureMap()`): a configured upload that would send a
-  snapshot, whose `sentPriority` is set and differs from the setting, enqueues one with the next revision -- a
-  priority saved just before the app was killed still reaches the site.
+  snapshot, whose `sentPriority` differs from the setting or is unknown, enqueues one with the next revision -- a
+  priority saved just before the app was killed still reaches the site. A save that changes the priority marks
+  `sentPriority` unknown in the same edit, as the desktop chronometer clears its own; a value never set (no upload
+  since the update) sends nothing by itself, the first cutoff carrying the number.
 - **The empty-snapshot rule stands**: with no cutoffs and no deletion nothing is sent; the priority goes with the
   first cutoff, and the start's check does nothing.
 - **Why**: FR-003, FR-004; the revision never goes back (`docs/server-protocol.md`), so a new one carries a change of
@@ -47,7 +51,9 @@ Facts about the app are from its code on 2026-12-14 (main 779f19b).
   asks), `priority`, `stream=crossings`, `point` -- written atomically by `BackupWriter` through one writer of its
   own: a coroutine in a scope of the repository's own (as `ClockKeeper` and `SourceController` keep theirs), never
   under `mutationMutex`, taking requests one at a time and writing the values current when it writes -- two writes
-  never share `BackupWriter`'s temporary file, and an older one never lands last. It is asked:
+  never share `BackupWriter`'s temporary file, and an older one never lands last. It writes only where `results.txt`
+  is in the folder it writes to, judged when it writes, so a folder changed while a request waits gets no lone
+  sidecar. It is asked:
   - at start, when `results.txt` is in the folder and the sidecar is missing or names other values;
   - after a snapshot whose folder's sidecar this run has not written with the current values -- kept in memory, so
     a press compares values and writes nothing more: the first `results.txt` of a fresh folder or of a new one gets
