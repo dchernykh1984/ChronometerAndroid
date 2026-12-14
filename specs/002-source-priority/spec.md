@@ -92,8 +92,8 @@ its number.
 - **FR-007**: The files the app mirrors its cutoffs into MUST carry its priority, as the desktop chronometer's
   do and in the same way (ChronometerPython `specs/004-source-priority/`, FR-007): a meeting run from files has
   priorities too, and an older protocol generator still reads the files.
-- **FR-008**: The app MUST say the time zone its cutoffs are written in as the desktop chronometer does (its
-  FR-009, open with the maintainer).
+- **FR-008**: The times of the cutoffs MUST stay as they are written today: no time zone is added to them and
+  they are not written in UTC (the maintainer, 2026-12-14).
 
 ### Key Entities
 
