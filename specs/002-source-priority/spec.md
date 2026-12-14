@@ -20,6 +20,8 @@ generator keeps the more trusted source's.
 - The tracks' priority is set on the event's page on the site; every other source's in the program that makes
   its marks -- this app among them.
 - Equal priorities work as today. Which source is trusted more is the user's to say.
+- Second round, the same day: the default is one number for every timing program, 50; the priorities work
+  without the site too, so the files the app mirrors its cutoffs into carry the priority as well.
 
 The rule is shared with the desktop chronometer and specified once, in ChronometerPython's
 `specs/004-source-priority/`; this specification says what the phone adds. The site's part is cycling-site
@@ -80,16 +82,18 @@ its number.
 
 - **FR-001**: The app MUST have a priority setting -- a whole number from 1 to 99, a smaller one the more trusted
   --, kept through minimizing, a restart, an update and "New competition".
-- **FR-002**: The setting's default MUST be the desktop chronometer's (ChronometerPython
-  `specs/004-source-priority/`, FR-002, open with the maintainer).
+- **FR-002**: The setting's default MUST be 50, as the desktop chronometer's.
 - **FR-003**: Every upload MUST carry the priority; a change of it MUST be uploaded when the network allows,
   without waiting for the next cutoff.
 - **FR-004**: A site that ignores the priority MUST be served as today.
 - **FR-005**: The setting MUST refuse what is no whole number of the range and say why, and its words MUST be
   in English, Russian and Kazakh.
 - **FR-006**: All of the phone's cutoffs MUST share its priority, whatever made them -- a hand, a beam, chips.
-- **FR-007**: The files the app mirrors its cutoffs into MUST stay as they are, unless the maintainer's answer
-  to the desktop chronometer's FR-007 says the priority travels in the files too.
+- **FR-007**: The files the app mirrors its cutoffs into MUST carry its priority, as the desktop chronometer's
+  do and in the same way (ChronometerPython `specs/004-source-priority/`, FR-007): a meeting run from files has
+  priorities too, and an older protocol generator still reads the files.
+- **FR-008**: The app MUST say the time zone its cutoffs are written in as the desktop chronometer does (its
+  FR-009, open with the maintainer).
 
 ### Key Entities
 
