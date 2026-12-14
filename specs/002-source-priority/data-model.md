@@ -5,7 +5,7 @@
 | Field | Type | Rule |
 | --- | --- | --- |
 | priority | Int 1-99 | 50 by default; a stored value outside the range reads as 50; kept through restart, update and "New competition" |
-| sentPriority | Int, none | the priority of the last upload the site answered with success (R2) |
+| sentPriority | Int, none | its own key, not a field of `Settings`: the priority the last successful upload carried (R2) |
 
 ## Sidecar (`<folder>/results.source.txt`)
 

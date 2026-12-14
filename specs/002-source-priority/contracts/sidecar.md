@@ -1,7 +1,8 @@
 # Contract: what the app writes beside results.txt
 
-`<folder>/results.source.txt`, written atomically at start when it is missing or out of date, after a change of the
-priority, the point or the device id, after the folder changes, and after "New competition" -- never on a press --,
+`<folder>/results.source.txt`, written atomically, apart from the press and never under its lock: at start when it
+is missing or out of date, with the first snapshot of a run or of a folder that lacks it, after a change of the
+priority, the point, the device id or the folder, and after "New competition" --
 in the format of FinishProtocolGeneratorPython `specs/002-source-priorities/contracts/local-sources.md`:
 
 ```text

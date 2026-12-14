@@ -78,13 +78,16 @@ specs/002-source-priority/
 ```text
 app/src/main/kotlin/com/dchernykh/chronometer/
   data/Settings.kt              + priority, its default and range
-  data/SettingsStore.kt         + its key; kept by resetForNewCompetition
+  data/SettingsStore.kt         + its key, kept by resetForNewCompetition; the revision raised in the same edit as a
+                                new priority; sentPriority, a key outside Settings
   net/UploadClient.kt           + "priority" in buildPayload
-  work/UploadWorker.kt          + passes it
-  io/BackupWriter.kt            + results.source.txt, written atomically after each snapshot
-  data/CutoffRepository.kt      + settingsChanged(before, after): a new revision and an upload for a new priority,
-                                the sidecar for a new priority, point or device id; sentPriority after an answer
-  ui/ChronometerViewModel.kt    + saveSettings compares the three settings before and after, as it compares the folder
+  work/UploadWorker.kt          + passes it; after a success, sentPriority and, for a newer setting, the next upload
+                                appended
+  io/BackupWriter.kt            + results.source.txt, written atomically
+  data/CutoffRepository.kt      + settingsChanged(before, after): an upload for a new priority; the sidecar due for a
+                                new priority, point, device id or folder, written apart from the press; its warning
+  ui/ChronometerViewModel.kt    + saveSettings compares the four settings before and after; init runs the start's
+                                checks (the sidecar, a priority the site lacks)
   ui/SettingsScreen.kt          + the "Priority" field with its hint; Save off for a value out of range
 app/src/main/res/values*/strings.xml   + the words, in three languages
 docs/server-protocol.md         + the field; the revision rises after a change of the priority too
