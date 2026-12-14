@@ -1,0 +1,103 @@
+# Implementation Plan: The chronometer says its own priority
+
+**Branch**: `docs/source-priority-spec` | **Date**: 2026-12-14 | **Spec**: [spec.md](spec.md)
+
+**Input**: Feature specification from `/specs/002-source-priority/spec.md`
+
+**Status**: A plan only, made at the maintainer's word of 2026-12-14. No code is written until they say so.
+
+## Summary
+
+The app gets one more setting, its priority -- a whole number 1-99, 50 by default, a smaller one the more
+trusted --, sends it with every upload of its snapshot, uploads again when it changes, and writes it with its
+device id and point into `<folder>/results.source.txt` beside `results.txt`, so a meeting run from files has
+priorities too. The rules are the desktop chronometer's (ChronometerPython `specs/004-source-priority/`); the
+sidecar's format is the protocol generator's contract (FinishProtocolGeneratorPython
+`specs/002-source-priorities/contracts/local-sources.md`); the upload's field is the site's (cycling-site
+`specs/447-online-judge/contracts/timing-streams.md`). Cutoffs, Room, `results.txt` and the backups do not
+change. Decisions in [research.md](research.md), the settings and files in [data-model.md](data-model.md), the
+exchanges in [contracts/](contracts/), the proofs in [quickstart.md](quickstart.md).
+
+## Technical Context
+
+**Language/Version**: Kotlin with Jetpack Compose on the pinned toolchain (AGP 8.13, Kotlin 2.2, compileSdk 36),
+minSdk 24 -- the app as it is.
+
+**Primary Dependencies**: none new.
+
+**Storage**: the settings' store (`SettingsStore`, shared preferences) gains `priority`; one small file beside
+`results.txt` in the data folder (all-files access, `docs/storage-access-decision.md`).
+
+**Testing**: unit tests under `app/src/test` (payload, settings, sidecar text, the writer), a Compose test of the
+setting under `app/src/androidTest`; the strings in three languages.
+
+**Target Platform**: Android 7.0 (API 24) and later.
+
+**Project Type**: mobile application.
+
+**Performance Goals**: none new: one field in a request, one small file written with each snapshot.
+
+**Constraints**: a cutoff is in Room before anything else, and nothing this feature does decides whether a
+cutoff exists or slows recording (constitution II, IV).
+
+**Scale/Scope**: one setting, one upload stream, one sidecar.
+
+## Constitution Check
+
+*GATE: passed before Phase 0; re-checked after Phase 1 -- no violations.*
+
+| Principle | How the plan keeps it |
+| --- | --- |
+| I. Cutoffs only | The app only says how far it is trusted; the choice is the protocol generator's. |
+| II. Durable first | The sidecar is written after the snapshot, apart from it, and its failure is the same non-blocking diagnostic a failed file write is today. |
+| III. Offline first | The priority is kept on the phone and in the folder; the upload only carries it, when the network allows. |
+| IV. Nothing stops the referee | The setting is on the settings screen; a change of it enqueues an upload, never waits for one. |
+| V. Formats are a shared contract | `results.txt` and its lines do not change; the sidecar is the shared contract every timing program writes. |
+| VI. Three languages | The setting's label, hint and refusal in `values`, `values-ru`, `values-kk`. |
+| VII. The pinned toolchain stays pinned | No dependency added or bumped. |
+| VIII. Proven by tests, plainly recorded | Each part has its test; one-line commits, a pull request, no AI credit. |
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/002-source-priority/
+  spec.md
+  plan.md               this file
+  research.md
+  data-model.md
+  quickstart.md
+  contracts/
+    upload.md           the priority in the upload
+    sidecar.md          what the app writes beside results.txt
+```
+
+### Source Code
+
+```text
+app/src/main/kotlin/com/dchernykh/chronometer/
+  data/Settings.kt              + priority, its default and range
+  data/SettingsStore.kt         + its key; kept by resetForNewCompetition
+  net/UploadClient.kt           + "priority" in buildPayload
+  work/UploadWorker.kt          + passes it
+  io/BackupWriter.kt            + results.source.txt, written atomically after each snapshot
+  data/CutoffRepository.kt      + a change of the priority, the point or the device id: a new revision, the snapshot
+                                and its sidecar written again, an upload enqueued
+  ui/SettingsScreen.kt          + the "Priority" field with its hint
+app/src/main/res/values*/strings.xml   + the words, in three languages
+docs/server-protocol.md         + the field
+README.md                       + the setting and the file
+app/src/test, app/src/androidTest     + the tests
+```
+
+**Structure Decision**: a field more where the settings, the upload and the files already are; no new module.
+
+## The order of work
+
+One pull request: setting, upload and sidecar together, so the site and the files never disagree. It can be
+merged before the site knows the field (the site ignores it) and before the generator reads the sidecar.
+
+## Complexity Tracking
+
+No violations to justify.
