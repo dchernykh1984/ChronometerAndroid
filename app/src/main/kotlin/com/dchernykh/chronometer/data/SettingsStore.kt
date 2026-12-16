@@ -86,7 +86,11 @@ class SettingsStore(
         )
     }
 
-    fun save(settings: Settings) {
+    // One lock with nextClientRevision: a batch's revision taken between this read and the write
+    // below would be the same number, and one of the two steps lost.
+    fun save(settings: Settings) = synchronized(REVISION_LOCK) { saveHoldingTheLock(settings) }
+
+    private fun saveHoldingTheLock(settings: Settings) {
         val priorityBefore = priorityOf(prefs.all)
         // One out of range is no priority: the one stored stays, as the dead time's does.
         val priority = settings.priority.takeIf { it in PRIORITY_RANGE } ?: priorityBefore
@@ -176,11 +180,12 @@ class SettingsStore(
         (all[KEY_PRIORITY] as? Int)?.takeIf { it in PRIORITY_RANGE } ?: PRIORITY_DEFAULT
 
     /** Bump the revision on each cutoff so the newest snapshot is always accepted. */
-    fun nextClientRevision(): Long {
-        val next = clientRevision() + 1
-        prefs.edit { putLong(KEY_REV, next) }
-        return next
-    }
+    fun nextClientRevision(): Long =
+        synchronized(REVISION_LOCK) {
+            val next = clientRevision() + 1
+            prefs.edit { putLong(KEY_REV, next) }
+            next
+        }
 
     /** An empty list may clear the server only after an explicit cutoff deletion. */
     fun allowsEmptySnapshot(): Boolean = prefs.getBoolean(KEY_EMPTY_SNAPSHOT, false)
@@ -196,6 +201,9 @@ class SettingsStore(
     }
 
     private companion object {
+        /** Every store of the process writes one file: the revision is read and raised under this. */
+        val REVISION_LOCK = Any()
+
         const val KEY_URL = "site_url"
         const val KEY_TOKEN = "token"
         const val KEY_POINT = "point_number"
