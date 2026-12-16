@@ -170,7 +170,7 @@ finish mode, theme and language, and to grant file access. Recording works
 without any of this; uploads require a URL and a token.
 
 The **priority** (1-99, 50 by default) says how far this chronometer is trusted
-among the event's timing sources -- a smaller number the more -- when the
+among the competition's timing sources -- a smaller number the more -- when the
 protocol generator sees two of them time one rider. It goes with every upload,
 and into `results.source.txt` beside `results.txt` for a meeting run from the
 files (specs/002-source-priority). A warning on the main screen says when that

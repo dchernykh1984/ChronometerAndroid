@@ -17,7 +17,7 @@
     <string name="token">Upload token</string>
     <string name="point_number">Control point number</string>
     <string name="priority">Priority (%1$d-%2$d)</string>
-    <string name="priority_hint">The smaller, the more this chronometer is trusted among the event\'s timing sources</string>
+    <string name="priority_hint">The smaller, the more this chronometer is trusted among the competition\'s timing sources</string>
     <string name="priority_refused">A whole number from %1$d to %2$d</string>
     <string name="device_uuid">Device UUID</string>
     <string name="generate">Generate</string>
