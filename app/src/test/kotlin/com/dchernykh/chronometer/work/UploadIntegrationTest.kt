@@ -109,7 +109,8 @@ class UploadIntegrationTest {
 
     /**
      * The network back until every upload queued has run to its end, those the uploads queue as
-     * they end too: each released once, as WorkManager releases it.
+     * they end too: each released once, for the network alone. One that waits for a delay -- the
+     * five-minute try, a retry's backoff -- is not released here, and the loop ends at its deadline.
      */
     private fun networkBackThroughTheChain() {
         val driver = checkNotNull(WorkManagerTestInitHelper.getTestDriver(app))
