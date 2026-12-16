@@ -387,6 +387,29 @@ class UploadIntegrationTest {
         }
 
     @Test
+    fun aTryFiveMinutesOnThatFailsLeavesTheNextFiveMinutesOnNotThirtySeconds() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(503))
+            configureUpload(pointNumber = 0)
+            repository.record("11", CutoffEvent.NEXT_LAP)
+            WorkManager
+                .getInstance(app)
+                .cancelAllWork()
+                .result
+                .get()
+            val worker =
+                TestListenableWorkerBuilder<UploadWorker>(app)
+                    .setInputData(workDataOf(UploadWorker.LATER to true))
+                    .build()
+
+            assertEquals(ListenableWorker.Result.success(), worker.doWork())
+
+            val waiting = uploadWork().filter { it.state == WorkInfo.State.ENQUEUED }
+            assertEquals(listOf(TimeUnit.MINUTES.toMillis(5)), waiting.map { it.initialDelayMillis })
+            assertTrue(waiting.single().id != worker.id)
+        }
+
+    @Test
     fun theReasonOfTheLastFailureStaysShownWhileTheNextTryWaitsFiveMinutes() =
         runTest {
             server.enqueue(MockResponse().setResponseCode(503))

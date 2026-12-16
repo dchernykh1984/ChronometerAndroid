@@ -10,6 +10,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.dchernykh.chronometer.io.BackupWriter
 import com.dchernykh.chronometer.io.RawFiles
 import com.dchernykh.chronometer.io.Sidecar
@@ -349,7 +350,7 @@ class CutoffRepository(
      * A failing upload past its growing pauses: the next try in five minutes, a work of its own.
      * Its id, for the reason shown while it waits; null when it could not be queued.
      */
-    fun uploadLater(): UUID? = enqueueUpload(ExistingWorkPolicy.APPEND_OR_REPLACE, delayMinutes = LATER_MINUTES)
+    fun uploadLater(): UUID? = enqueueUpload(ExistingWorkPolicy.APPEND_OR_REPLACE, later = true)
 
     /**
      * At start: a priority the site has not taken -- saved just before the app was killed, or
@@ -375,11 +376,13 @@ class CutoffRepository(
     @Suppress("TooGenericExceptionCaught")
     private fun enqueueUpload(
         policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE,
-        delayMinutes: Long = 0,
+        later: Boolean = false,
     ): UUID? {
         val request =
             OneTimeWorkRequestBuilder<UploadWorker>()
-                .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
+                .setInitialDelay(if (later) LATER_MINUTES else 0, TimeUnit.MINUTES)
+                // Past the growing pauses every next try waits five minutes, not 30 s again.
+                .setInputData(workDataOf(UploadWorker.LATER to later))
                 // 30 s, then 30 s more each try, never doubling to hours (spec 002, R2).
                 .setBackoffCriteria(BackoffPolicy.LINEAR, BACKOFF_SECONDS, TimeUnit.SECONDS)
                 .setConstraints(

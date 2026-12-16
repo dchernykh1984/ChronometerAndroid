@@ -60,8 +60,8 @@ Common fields:
 sources, 1-99, a smaller number the more, 50 by default as in every timing
 program (specs/002-source-priority). A site that does not know the field ignores
 it. A failing upload is tried again 30 s later, then 30 s more each try; from the
-tenth try the next waits five minutes, so a network that is up but fails never
-leaves the site without a change for longer.
+tenth try every next one waits five minutes, so a network that is up but fails
+never leaves the site without a change for longer, and the tries never pile up.
 
 Remote-point uploads also include:
 
