@@ -13,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import kotlin.concurrent.thread
 
 @RunWith(RobolectricTestRunner::class)
 class SettingsStoreTest {
@@ -296,6 +297,18 @@ class SettingsStoreTest {
         RuntimeEnvironment
             .getApplication()
             .getSharedPreferences("chronometer_settings", Context.MODE_PRIVATE)
+
+    @Test
+    fun aNewPrioritySavedWhileABatchTakesItsRevisionLosesNeitherStep() {
+        val start = store.clientRevision()
+        val rounds = 1_000
+        // Each save changes the priority, so each raises the revision, as each batch does.
+        val saves = thread { repeat(rounds) { store.save(store.load().copy(priority = 2 + it % 2)) } }
+        val batches = thread { repeat(rounds) { store.nextClientRevision() } }
+        saves.join()
+        batches.join()
+        assertEquals(start + 2 * rounds, store.clientRevision())
+    }
 }
 
 private val USB = BoardPick(BoardLink.USB, USB_KEY, "beam-rp2040")
