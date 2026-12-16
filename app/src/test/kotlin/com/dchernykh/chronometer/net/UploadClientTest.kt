@@ -1,5 +1,6 @@
 package com.dchernykh.chronometer.net
 
+import com.dchernykh.chronometer.data.Settings
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
@@ -39,6 +40,12 @@ class UploadClientTest {
     }
 
     @Test
+    fun payloadCarriesThePriority() {
+        assertTrue(UploadClient.buildPayload("tok", "dev", 0, emptyList(), 1).contains("\"priority\":50"))
+        assertTrue(UploadClient.buildPayload("tok", "dev", 3, emptyList(), 1, 2).contains("\"priority\":2"))
+    }
+
+    @Test
     fun payloadCarriesARevisionBeyondTheIntRange() {
         val json = UploadClient.buildPayload("tok", "dev", 0, emptyList(), 3_000_000_000L)
         assertTrue(json.contains("\"client_revision\":3000000000"))
@@ -59,7 +66,7 @@ class UploadClientTest {
     @Test
     fun uploadPostsToFinishTimesAndSucceedsOn2xx() {
         withServer(responseCode = 204) { server, baseUrl ->
-            val result = UploadClient().upload(baseUrl, "tok", "dev", 0, listOf("1#t#nextLap#"), 7)
+            val result = UploadClient().upload(target(baseUrl, "tok", "dev", 0), listOf("1#t#nextLap#"), 7)
             assertEquals(UploadResult.SUCCESS, result.result)
             assertNull(result.error)
             val request = server.takeRequest()
@@ -71,9 +78,19 @@ class UploadClientTest {
     }
 
     @Test
+    fun uploadSendsTheTargetsPriority() {
+        withServer(responseCode = 200) { server, baseUrl ->
+            UploadClient().upload(target(baseUrl, "tok", "dev", 2).copy(priority = 3), listOf("x"), 1)
+            val body = server.takeRequest().body.readUtf8()
+            assertTrue(body.contains("\"priority\":3"))
+            assertTrue(body.contains("\"point_number\":2"))
+        }
+    }
+
+    @Test
     fun uploadRetriesOn5xx() {
         withServer(responseCode = 500) { _, baseUrl ->
-            val outcome = UploadClient().upload(baseUrl, "race-secret", "d", 0, listOf("x"), 1)
+            val outcome = UploadClient().upload(target(baseUrl, "race-secret", "d", 0), listOf("x"), 1)
             assertEquals(UploadResult.RETRY, outcome.result)
             assertEquals("HTTP 500 Server Error", outcome.error)
         }
@@ -82,7 +99,7 @@ class UploadClientTest {
     @Test
     fun uploadGivesUpOn4xx() {
         withServer(responseCode = 400) { _, baseUrl ->
-            val outcome = UploadClient().upload(baseUrl, "race-secret", "d", 0, listOf("x"), 1)
+            val outcome = UploadClient().upload(target(baseUrl, "race-secret", "d", 0), listOf("x"), 1)
             assertEquals(UploadResult.GIVE_UP, outcome.result)
             assertEquals("HTTP 400 Client Error", outcome.error)
         }
@@ -91,7 +108,7 @@ class UploadClientTest {
     @Test
     fun uploadRetriesOnConnectionError() {
         // Nothing is listening on port 1, so the connection is refused -> retry.
-        val outcome = UploadClient().upload("http://127.0.0.1:1", "race-secret", "d", 0, listOf("x"), 1)
+        val outcome = UploadClient().upload(target("http://127.0.0.1:1", "race-secret", "d", 0), listOf("x"), 1)
         assertEquals(UploadResult.RETRY, outcome.result)
         assertTrue(outcome.error!!.contains("ConnectException"))
         assertTrue(outcome.error.substringAfter(':').isNotBlank())
@@ -99,7 +116,7 @@ class UploadClientTest {
 
     @Test
     fun uploadGivesUpOnMalformedUrl() {
-        val outcome = UploadClient().upload("not-a-url", "race-secret", "d", 0, listOf("x"), 1)
+        val outcome = UploadClient().upload(target("not-a-url", "race-secret", "d", 0), listOf("x"), 1)
         assertEquals(UploadResult.GIVE_UP, outcome.result)
         assertTrue(outcome.error!!.contains("MalformedURLException"))
     }
@@ -107,7 +124,7 @@ class UploadClientTest {
     @Test
     fun uploadGivesUpOnDisallowedScheme() {
         for (url in listOf("ftp://host", "file:///tmp/x", "http://host:bad")) {
-            val outcome = UploadClient().upload(url, "race-secret", "d", 0, listOf("x"), 1)
+            val outcome = UploadClient().upload(target(url, "race-secret", "d", 0), listOf("x"), 1)
             assertEquals(UploadResult.GIVE_UP, outcome.result)
             assertTrue(outcome.error!!.contains("MalformedURLException"))
         }
@@ -115,7 +132,7 @@ class UploadClientTest {
 
     @Test
     fun uploadExplainsAnOutOfRangePort() {
-        val outcome = UploadClient().upload("http://127.0.0.1:65536", "race-secret", "d", 0, emptyList(), 1)
+        val outcome = UploadClient().upload(target("http://127.0.0.1:65536", "race-secret", "d", 0), emptyList(), 1)
         assertEquals(UploadResult.GIVE_UP, outcome.result)
         assertTrue(outcome.error!!.contains("IllegalArgumentException"))
         assertTrue(outcome.error.contains("65536"))
@@ -126,7 +143,7 @@ class UploadClientTest {
         val token = "secret-\"quoted\""
         val body = "{\"detail\":\"Invalid token secret-\\\"quoted\\\"\"}\nraw=$token\n" + "x".repeat(10_000)
         withServer(responseCode = 403, responseBody = body) { _, baseUrl ->
-            val outcome = UploadClient().upload(baseUrl, token, "d", 0, listOf("x"), 1)
+            val outcome = UploadClient().upload(target(baseUrl, token, "d", 0), listOf("x"), 1)
             assertEquals(UploadResult.GIVE_UP, outcome.result)
             val error = outcome.error!!
             assertTrue(error.startsWith("HTTP 403"))
@@ -141,7 +158,7 @@ class UploadClientTest {
     @Test
     fun serverReasonWithAnEmptyTokenIsStillReadable() {
         withServer(responseCode = 400, responseBody = "Unknown competition") { _, baseUrl ->
-            val outcome = UploadClient().upload(baseUrl, "", "d", 0, emptyList(), 1)
+            val outcome = UploadClient().upload(target(baseUrl, "", "d", 0), emptyList(), 1)
             assertTrue(outcome.error!!.contains("Unknown competition"))
         }
     }
@@ -175,4 +192,18 @@ class UploadClientTest {
         assertTrue(shown.startsWith("refused /x?competition_token=[redacted] and [redacted]"))
         assertEquals(300, shown.length)
     }
+
+    private fun target(
+        url: String,
+        token: String,
+        device: String,
+        point: Int,
+    ) = Settings(
+        siteUrl = url,
+        token = token,
+        pointNumber = point,
+        deviceUuid = device,
+        folderPath = "",
+        sendEnabled = true,
+    )
 }
