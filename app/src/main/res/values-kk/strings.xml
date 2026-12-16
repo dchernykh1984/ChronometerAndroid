@@ -16,6 +16,9 @@
     <string name="site_url">Сайт мекенжайы</string>
     <string name="token">Жіберу токені</string>
     <string name="point_number">Бақылау нүктесінің нөмірі</string>
+    <string name="priority">Басымдық (%1$d-%2$d)</string>
+    <string name="priority_hint">Неғұрлым аз болса, іс-шараның хронометраж көздерінің ішінде бұл хронометрге соғұрлым көп сенім артылады</string>
+    <string name="priority_refused">%1$d мен %2$d аралығындағы бүтін сан</string>
     <string name="device_uuid">Құрылғының UUID</string>
     <string name="generate">Жасау</string>
     <string name="folder_path">Деректер қалтасы</string>

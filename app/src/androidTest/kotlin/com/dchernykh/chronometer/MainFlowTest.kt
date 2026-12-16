@@ -623,6 +623,26 @@ class MainFlowTest {
     }
 
     @Test
+    fun thePriorityIsAWholeNumberOfItsRangeAndARefusalSaysWhy() {
+        openSettings()
+        waitForText(localizedString(AppLanguage.EN, R.string.priority, 1, 99))
+        assertEquals("50", editableTextOf("priorityField"))
+        // Cleared, it reads 0: refused aloud, and nothing can be saved until it is fixed.
+        replaceSettingsText("priorityField", "")
+        waitForText(localizedString(AppLanguage.EN, R.string.priority_refused, 1, 99))
+        composeRule.onNodeWithTag("saveButton").performScrollTo().assertIsNotEnabled()
+        // A third digit is kept and refused, not cut to the first two.
+        replaceSettingsText("priorityField", "100")
+        assertEquals("100", editableTextOf("priorityField"))
+        composeRule.onNodeWithTag("saveButton").performScrollTo().assertIsNotEnabled()
+        replaceSettingsText("priorityField", "7")
+        waitForText(localizedString(AppLanguage.EN, R.string.priority_hint))
+        saveSettings()
+
+        assertEquals(7, SettingsStore(appContext()).load().priority)
+    }
+
+    @Test
     fun finishModeRecordsFinish() {
         openSettings()
         setToggle("finishModeCheckbox", enabled = true)
