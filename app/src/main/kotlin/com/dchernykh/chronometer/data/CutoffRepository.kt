@@ -12,16 +12,22 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.dchernykh.chronometer.io.BackupWriter
 import com.dchernykh.chronometer.io.RawFiles
+import com.dchernykh.chronometer.io.Sidecar
 import com.dchernykh.chronometer.startprotocol.StartProtocolFile
 import com.dchernykh.chronometer.util.TimeFormatter
 import com.dchernykh.chronometer.work.UploadWorker
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -40,6 +46,8 @@ class CutoffRepository(
     private val settingsStore: SettingsStore,
     private val backupWriter: BackupWriter,
     private val dao: CutoffDao = db.cutoffDao(),
+    /** Where the sidecar's writer runs: its own, apart from every press (spec 002, R3). */
+    sidecarScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
     val cutoffs: Flow<List<CutoffEntity>> = dao.observeNewestFirst()
 
@@ -56,6 +64,36 @@ class CutoffRepository(
 
     /** True after the most recent cutoff failed to write its local files. */
     val backupFailed: StateFlow<Boolean> = backupFailedState.asStateFlow()
+
+    private val sidecarAsks = Channel<Unit>(Channel.CONFLATED)
+    private val sidecarFailedState = MutableStateFlow(false)
+
+    /** True while the last write of the sidecar failed: a warning of its own, until one succeeds. */
+    val sidecarFailed: StateFlow<Boolean> = sidecarFailedState.asStateFlow()
+
+    init {
+        // One writer, never under mutationMutex: the latest ask, with the values current when it
+        // writes, so two writes never share a temporary file and an older one never lands last.
+        sidecarScope.launch {
+            sidecarAsks.consumeEach {
+                val written =
+                    runCatching {
+                        val settings = settingsStore.load()
+                        val text = Sidecar.text(settings.deviceUuid, settings.priority, settings.pointNumber)
+                        backupWriter.writeSidecar(settings.folderPath, text)
+                    }.getOrDefault(false)
+                sidecarFailedState.value = !written
+            }
+        }
+    }
+
+    /**
+     * The sidecar is due -- at start, after a snapshot, a save of the settings, a new competition --
+     * and is written apart from the caller, who waits for nothing (spec 002, R3).
+     */
+    fun askSidecar() {
+        sidecarAsks.trySend(Unit)
+    }
 
     /** Live state of the background upload work (for the on-screen diagnostics). */
     val uploadWorkInfo: Flow<List<WorkInfo>> =
@@ -115,6 +153,7 @@ class CutoffRepository(
                     backupWriter.writeSnapshot(settings.folderPath, items, stamp)
                 }
             backupFailedState.value = !backupOk
+            askSidecar()
             if (settings.isUploadReady) {
                 enqueueUpload()
             }
@@ -233,6 +272,8 @@ class CutoffRepository(
                     // The upload not through yet goes too: the settings asked before it does.
                     cancelUpload(context)
                     settingsStore.resetForNewCompetition()
+                    // results.txt stays, emptied, and its sidecar names the point reset to 0.
+                    askSidecar()
                     competition++
                     newCompetitionListeners.forEach { it() }
                 }

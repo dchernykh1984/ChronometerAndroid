@@ -130,4 +130,42 @@ class BackupWriterTest {
         assertFalse(BackupWriter().putBack(moved))
         assertEquals("15#", File(folder, "backup/start-1.txt").readText())
     }
+
+    @Test
+    fun theSidecarIsWrittenOnlyBesideAResultsFile() {
+        val folder = temp.newFolder("data")
+        assertTrue(writer.writeSidecar(folder.path, "priority=7\n"))
+        assertFalse(File(folder, Sidecar.NAME).exists())
+
+        writer.writeSnapshot(folder.path, listOf("1#t#nextLap#"), 1)
+        assertTrue(writer.writeSidecar(folder.path, "priority=7\n"))
+        assertEquals("priority=7\n", File(folder, Sidecar.NAME).readText())
+        assertFalse(File(folder, "${Sidecar.NAME}.tmp").exists())
+    }
+
+    @Test
+    fun aSidecarHoldingTheTextIsLeftAndOneDeletedComesBack() {
+        val folder = temp.newFolder("data")
+        writer.writeSnapshot(folder.path, listOf("1#t#nextLap#"), 1)
+        val sidecar = File(folder, Sidecar.NAME)
+        writer.writeSidecar(folder.path, "priority=7\n")
+        sidecar.setLastModified(1_000L)
+
+        assertTrue(writer.writeSidecar(folder.path, "priority=7\n"))
+        assertEquals(1_000L, sidecar.lastModified())
+
+        sidecar.delete()
+        assertTrue(writer.writeSidecar(folder.path, "priority=7\n"))
+        assertEquals("priority=7\n", sidecar.readText())
+    }
+
+    @Test
+    fun aSidecarThatCannotBeWrittenIsSaidSo() {
+        val folder = temp.newFolder("data")
+        writer.writeSnapshot(folder.path, listOf("1#t#nextLap#"), 1)
+        // A folder in its place, not empty, which no move replaces.
+        File(folder, Sidecar.NAME).apply { mkdirs() }.resolve("in-the-way").writeText("x")
+        assertFalse(writer.writeSidecar(folder.path, "priority=7\n"))
+        assertEquals("1#t#nextLap#\n", File(folder, "results.txt").readText())
+    }
 }

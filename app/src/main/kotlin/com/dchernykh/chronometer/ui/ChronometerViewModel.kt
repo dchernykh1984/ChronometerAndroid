@@ -61,6 +61,9 @@ class ChronometerViewModel(
             snapshot || breaks || reads
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
+    /** The sidecar beside results.txt could not be written: a warning of its own (spec 002, R3). */
+    val sidecarFailed: StateFlow<Boolean> = repository.sidecarFailed
+
     /** `start.txt` as last read, for the chips line and the chips screen; null before. */
     val startProtocol: StateFlow<StartProtocol?> = chips.protocol
 
@@ -91,6 +94,8 @@ class ChronometerViewModel(
         viewModelScope.launch(logged) { chips.ensureMap() }
         // A priority saved just before the app was killed, or while the site was out of reach.
         viewModelScope.launch(logged) { repository.sendAPriorityTheSiteLacks() }
+        // A results.txt of an older version, or one whose sidecar names other values, gets it now.
+        repository.askSidecar()
     }
 
     /** Beam breaks waiting for a number, oldest first. */
@@ -209,6 +214,8 @@ class ChronometerViewModel(
         if (settingsState.value.folderPath != folderBefore) {
             viewModelScope.launch(logged) { chips.reloadMap(keepMap = false) }
         }
+        // A new priority, point, device id or folder: the sidecar says it, where results.txt is.
+        repository.askSidecar()
         // A device chosen anew while timing mode is on runs at once.
         app.sourceController.restart()
         // Flush cutoffs recorded while sending was off/misconfigured.
