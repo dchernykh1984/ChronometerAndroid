@@ -10,7 +10,7 @@
 ## Sidecar (`<folder>/results.source.txt`)
 
 ```text
-device_id=<deviceUuid, trimmed, without # and line breaks>
+device_id=<deviceUuid, trimmed, without # and line breaks, at most 64 characters>
 priority=<priority>
 stream=crossings
 point=<pointNumber>
