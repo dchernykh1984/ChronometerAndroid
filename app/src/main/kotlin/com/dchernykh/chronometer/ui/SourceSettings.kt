@@ -6,12 +6,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,7 +21,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.dchernykh.chronometer.R
 import com.dchernykh.chronometer.data.DEAD_TIME_RANGE_S
@@ -111,19 +108,13 @@ internal fun CutoffSourceSection(
         BoardsList(settings, onChange, boards)
     }
     if (kind == SourceKind.CHIPS) {
-        OutlinedTextField(
-            // Cleared, the field stays empty: a "0" before the cursor would make 3 typed read 30.
-            value = if (settings.deadTimeS == 0) "" else settings.deadTimeS.toString(),
-            onValueChange = { typed ->
-                onChange(
-                    settings.copy(deadTimeS = typed.filter(Char::isDigit).take(DEAD_TIME_DIGITS).toIntOrNull() ?: 0),
-                )
-            },
-            label = { Text(stringResource(R.string.dead_time, DEAD_TIME_RANGE_S.first, DEAD_TIME_RANGE_S.last)) },
-            isError = settings.deadTimeS !in DEAD_TIME_RANGE_S,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth().testTag("deadTimeField"),
+        WholeNumberField(
+            value = settings.deadTimeS,
+            range = DEAD_TIME_RANGE_S,
+            digits = DEAD_TIME_DIGITS,
+            label = stringResource(R.string.dead_time, DEAD_TIME_RANGE_S.first, DEAD_TIME_RANGE_S.last),
+            tag = "deadTimeField",
+            onChange = { onChange(settings.copy(deadTimeS = it)) },
         )
         StartListDownload(download, canDownload, onDownload)
     }

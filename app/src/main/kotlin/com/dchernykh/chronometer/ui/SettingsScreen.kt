@@ -479,12 +479,14 @@ private fun PriorityField(
     onChange: (Int) -> Unit,
 ) {
     val refused = priority !in PRIORITY_RANGE
-    OutlinedTextField(
-        // Cleared, the field stays empty: a "0" before the cursor would make 3 typed read 30.
-        value = if (priority == 0) "" else priority.toString(),
-        onValueChange = { typed -> onChange(typed.filter(Char::isDigit).take(PRIORITY_DIGITS).toIntOrNull() ?: 0) },
-        label = { Text(stringResource(R.string.priority, PRIORITY_RANGE.first, PRIORITY_RANGE.last)) },
-        supportingText = {
+    WholeNumberField(
+        value = priority,
+        range = PRIORITY_RANGE,
+        digits = PRIORITY_DIGITS,
+        label = stringResource(R.string.priority, PRIORITY_RANGE.first, PRIORITY_RANGE.last),
+        tag = "priorityField",
+        onChange = onChange,
+        note = {
             Text(
                 if (refused) {
                     stringResource(R.string.priority_refused, PRIORITY_RANGE.first, PRIORITY_RANGE.last)
@@ -494,10 +496,6 @@ private fun PriorityField(
                 modifier = Modifier.testTag("priorityNote"),
             )
         },
-        isError = refused,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth().testTag("priorityField"),
     )
 }
 
