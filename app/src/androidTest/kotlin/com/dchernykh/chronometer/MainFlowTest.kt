@@ -37,6 +37,7 @@ import com.dchernykh.chronometer.data.CutoffRepository
 import com.dchernykh.chronometer.data.PRIORITY_DEFAULT
 import com.dchernykh.chronometer.data.SettingsStore
 import com.dchernykh.chronometer.data.ThemeMode
+import com.dchernykh.chronometer.io.Sidecar
 import com.dchernykh.chronometer.service.RaceService
 import com.dchernykh.chronometer.source.BoardTrouble
 import com.dchernykh.chronometer.source.CutoffSource
@@ -623,6 +624,40 @@ class MainFlowTest {
         assertEquals(SourceKind.CHIPS, saved.cutoffSource)
         assertEquals(DeviceId.TEST_CHIPS, saved.chipsDevice)
         assertEquals(8, saved.deadTimeS)
+    }
+
+    @Test
+    fun aPriorityOutOfItsRangeHoldsTheUnsavedChangesDialogsSaveBackToo() {
+        openSettings()
+        replaceSettingsText("priorityField", "")
+        composeRule.onNodeWithTag("backButton").performClick()
+
+        waitForTag("unsavedChangesDialog")
+        composeRule.onNodeWithTag("saveChangesButton").assertIsNotEnabled()
+        composeRule.onNodeWithTag("discardChangesButton").performClick()
+
+        waitForTag("cutoffButton")
+        assertEquals(PRIORITY_DEFAULT, SettingsStore(appContext()).load().priority)
+    }
+
+    @Test
+    fun aSidecarThatCannotBeWrittenIsWarnedOfApartFromTheFileWarningUntilItIs() {
+        val app = appContext() as ChronometerApp
+        val folder = File(app.cacheDir, "ui-sidecar-${System.nanoTime()}")
+        app.settingsStore.save(app.settingsStore.load().copy(folderPath = folder.path))
+        // A folder in its place, not empty, which no write replaces.
+        val inTheWay = File(folder, Sidecar.NAME).apply { mkdirs() }
+        File(inTheWay, "x").writeText("x")
+        recreateAndSettle()
+
+        recordAndAwait("cutoffButton", "70801")
+        waitForTag("sidecarWarning")
+        composeRule.onNodeWithTag("backupWarning").assertDoesNotExist()
+
+        inTheWay.deleteRecursively()
+        recordAndAwait("cutoffButton", "70802")
+        waitUntilGone("sidecarWarning")
+        assertTrue(File(folder, Sidecar.NAME).isFile)
     }
 
     @Test

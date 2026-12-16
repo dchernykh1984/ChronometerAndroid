@@ -51,6 +51,20 @@ class LocalizationTest {
     }
 
     @Test
+    fun thePrioritysWordsAndTheSidecarsWarningAreSaidInEachLanguage() {
+        val ids =
+            listOf(R.string.priority, R.string.priority_hint, R.string.priority_refused, R.string.diag_sidecar_failed)
+        for (id in ids) {
+            val words =
+                listOf(AppLanguage.EN, AppLanguage.RU, AppLanguage.KK).map {
+                    LocaleContext.wrap(context(), it).getString(id)
+                }
+            assertEquals(words.toString(), 3, words.toSet().size)
+            assertTrue(words.toString(), words.all { it.isNotBlank() })
+        }
+    }
+
+    @Test
     fun englishIsTheDefaultResource() {
         assertEquals("Settings", settingsIn(AppLanguage.EN))
     }
