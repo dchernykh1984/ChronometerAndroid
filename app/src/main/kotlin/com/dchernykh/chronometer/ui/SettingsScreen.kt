@@ -460,9 +460,10 @@ private fun saveApplyingLanguage(
 }
 
 /**
- * Settings that may be stored: uploads either off or fully set and, with chips, where its
- * field shows, a dead time in its range -- a cleared field must not quietly become 1 s.
- * Hidden, an unfit one is not stored: the store keeps the dead time it has.
+ * Settings that may be stored: uploads either off or fully set; with chips, where its field
+ * shows, a dead time in its range -- a cleared field must not quietly become 1 s, and hidden,
+ * an unfit one is not stored: the store keeps the dead time it has; and a priority of 1-99,
+ * its field always shown (spec 002, FR-005).
  */
 private fun Settings.canBeSaved(): Boolean =
     !(sendEnabled && !isUploadConfigured) &&
