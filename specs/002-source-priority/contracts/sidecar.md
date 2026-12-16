@@ -13,5 +13,6 @@ stream=crossings
 point=0
 ```
 
-The device id is written trimmed, without `#` and line breaks. The app writes no groups file, so it writes no
-groups sidecar.
+The device id is written trimmed, without `#` and line breaks, and cut to 64 characters -- counted as the generator
+and the site count them, so a character of two UTF-16 units is never cut in two; one with nothing left is not written,
+and the generator names the device by its folder. The app writes no groups file, so it writes no groups sidecar.
