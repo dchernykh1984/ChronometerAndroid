@@ -79,6 +79,7 @@ fun MainScreen(
     val cutoffs by viewModel.cutoffs.collectAsStateWithLifecycle()
     val uploadDiagnostics by viewModel.uploadDiagnostics.collectAsStateWithLifecycle()
     val backupFailed by viewModel.backupFailed.collectAsStateWithLifecycle()
+    val sidecarFailed by viewModel.sidecarFailed.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val sourceStatus by viewModel.sourceStatus.collectAsStateWithLifecycle()
     val pendingBreaks by viewModel.pendingBreaks.collectAsStateWithLifecycle()
@@ -263,6 +264,7 @@ fun MainScreen(
             Diagnostics(
                 uploadDiagnostics = uploadDiagnostics,
                 backupFailed = backupFailed,
+                sidecarFailed = sidecarFailed,
                 modifier = Modifier.padding(top = 8.dp),
             )
             SourceLine(settings, sourceStatus)
@@ -533,6 +535,7 @@ private fun DeleteCutoffDialog(
 private fun Diagnostics(
     uploadDiagnostics: UploadDiagnostics,
     backupFailed: Boolean,
+    sidecarFailed: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -558,6 +561,15 @@ private fun Diagnostics(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.testTag("backupWarning"),
+            )
+        }
+        // Not the cutoffs' file: they are saved, and only the priority's file beside them is not.
+        if (sidecarFailed) {
+            Text(
+                text = stringResource(R.string.diag_sidecar_failed),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("sidecarWarning"),
             )
         }
     }

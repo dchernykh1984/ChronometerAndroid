@@ -16,7 +16,10 @@ import java.nio.file.StandardCopyOption
  * a crash mid-write cannot leave a partially written file. Failures never throw
  * out of [writeSnapshot]: the cutoff is already durable in Room, so file
  * problems must not disrupt timing - they are reported via the return value.
+ *
+ * Its many functions are the one place that writes the data folder's files, each in one step.
  */
+@Suppress("TooManyFunctions")
 class BackupWriter {
     fun writeSnapshot(
         folderPath: String,
@@ -32,6 +35,26 @@ class BackupWriter {
             // Never overwrite an existing snapshot (e.g. two presses on the same
             // stamp): pick a free "<stamp>.txt" / "<stamp>-N.txt" name instead.
             writeAtomically(freeBackupFile(backupDir, "$stamp"), body.toByteArray(Charsets.UTF_8))
+            true
+        }.getOrDefault(false)
+
+    /**
+     * [text] over the sidecar beside `results.txt` in one step (spec 002, R3): only where `results.txt`
+     * is, so a folder without one gets no lone sidecar, and only when the sidecar holds something else,
+     * so a press writes nothing more and a sidecar deleted by hand comes back. False when it cannot be
+     * written; nothing thrown.
+     */
+    fun writeSidecar(
+        folderPath: String,
+        text: String,
+    ): Boolean =
+        runCatching {
+            val folder = File(folderPath)
+            val sidecar = File(folder, Sidecar.NAME)
+            val holds = runCatching { sidecar.isFile && sidecar.readText(Charsets.UTF_8) == text }.getOrDefault(false)
+            if (File(folder, "results.txt").isFile && !holds) {
+                writeAtomically(sidecar, text.toByteArray(Charsets.UTF_8))
+            }
             true
         }.getOrDefault(false)
 
