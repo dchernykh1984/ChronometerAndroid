@@ -22,7 +22,13 @@ object Sidecar {
         priority: Int,
         point: Int,
     ): String {
-        val device = deviceId.filterNot { it == '#' || it in BREAKS }.trim().take(DEVICE_ID_MAX)
+        val clean = deviceId.filterNot { it == '#' || it in BREAKS }.trim()
+        // Cut by characters as the generator and the site count them, never inside a surrogate pair.
+        val device =
+            clean.substring(
+                0,
+                clean.offsetByCodePoints(0, minOf(DEVICE_ID_MAX, clean.codePointCount(0, clean.length))),
+            )
         val lines =
             listOfNotNull(
                 device.takeIf { it.isNotEmpty() }?.let { "device_id=$it" },
