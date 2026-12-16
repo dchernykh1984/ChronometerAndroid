@@ -453,6 +453,39 @@ class UploadIntegrationTest {
         }
 
     @Test
+    fun aFiveMinuteTryThatFailsEndsAsItsOwnWorkAndTheNextWaitsBehindItFiveMinutesOn() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(503))
+            configureUpload(pointNumber = 0)
+            repository.record("11", CutoffEvent.NEXT_LAP)
+            val manager = WorkManager.getInstance(app)
+            manager.cancelAllWork().result.get()
+            val first = checkNotNull(app.cutoffRepository.uploadLater())
+
+            // Run by WorkManager itself: the next try is queued while this one still runs.
+            val driver = checkNotNull(WorkManagerTestInitHelper.getTestDriver(app))
+            driver.setInitialDelayMet(first)
+            driver.setAllConstraintsMet(first)
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (manager
+                    .getWorkInfoById(first)
+                    .get()
+                    ?.state
+                    ?.isFinished != true
+            ) {
+                check(System.nanoTime() < deadline) { "still ${uploadWork().map { it.state }}" }
+                Thread.sleep(10)
+            }
+
+            val works = uploadWork()
+            assertEquals(WorkInfo.State.SUCCEEDED, works.single { it.id == first }.state)
+            val next = works.single { it.id != first }
+            assertEquals(WorkInfo.State.ENQUEUED, next.state)
+            assertEquals(TimeUnit.MINUTES.toMillis(5), next.initialDelayMillis)
+            assertTrue(uploadDiagnosticsOf(works, app.uploadErrorStore.error.value).error!!.contains("HTTP 503"))
+        }
+
+    @Test
     fun theReasonOfTheLastFailureStaysShownWhileTheNextTryWaitsFiveMinutes() =
         runTest {
             server.enqueue(MockResponse().setResponseCode(503))
