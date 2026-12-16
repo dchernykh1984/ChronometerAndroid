@@ -1,5 +1,7 @@
 package com.dchernykh.chronometer.net
 
+import com.dchernykh.chronometer.data.PRIORITY_DEFAULT
+import com.dchernykh.chronometer.data.Settings
 import com.dchernykh.chronometer.data.hasAllowedUploadScheme
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -31,24 +33,32 @@ data class UploadOutcome(
  * by hand so upload logic is testable on the plain JVM.
  */
 class UploadClient {
+    /**
+     * Send [items] at [clientRevision] where [target] says -- its site, token, device id and point --,
+     * with its priority (spec 002): a site that does not know the field ignores it.
+     */
     fun upload(
-        siteUrl: String,
-        token: String,
-        deviceId: String,
-        pointNumber: Int,
+        target: Settings,
         items: List<String>,
         clientRevision: Long,
     ): UploadOutcome {
         val outcome =
-            if (!hasAllowedUploadScheme(siteUrl)) {
-                UploadOutcome(UploadResult.GIVE_UP, "MalformedURLException: $siteUrl")
+            if (!hasAllowedUploadScheme(target.siteUrl)) {
+                UploadOutcome(UploadResult.GIVE_UP, "MalformedURLException: ${target.siteUrl}")
             } else {
                 post(
-                    endpointFor(siteUrl, pointNumber),
-                    buildPayload(token, deviceId, pointNumber, items, clientRevision),
+                    endpointFor(target.siteUrl, target.pointNumber),
+                    buildPayload(
+                        target.token,
+                        target.deviceUuid,
+                        target.pointNumber,
+                        items,
+                        clientRevision,
+                        target.priority,
+                    ),
                 )
             }
-        return outcome.copy(error = outcome.error?.let { diagnostic(it, token) })
+        return outcome.copy(error = outcome.error?.let { diagnostic(it, target.token) })
     }
 
     private fun post(
@@ -145,6 +155,7 @@ class UploadClient {
             pointNumber: Int,
             items: List<String>,
             clientRevision: Long,
+            priority: Int = PRIORITY_DEFAULT,
         ): String {
             val itemsJson = items.joinToString(separator = ",", prefix = "[", postfix = "]", transform = ::jsonString)
             return buildString {
@@ -152,7 +163,8 @@ class UploadClient {
                 append("\"competition_token\":").append(jsonString(token)).append(',')
                 append("\"device_id\":").append(jsonString(deviceId)).append(',')
                 append("\"items\":").append(itemsJson).append(',')
-                append("\"client_revision\":").append(clientRevision)
+                append("\"client_revision\":").append(clientRevision).append(',')
+                append("\"priority\":").append(priority)
                 if (pointNumber != 0) {
                     append(",\"point_number\":").append(pointNumber)
                 }

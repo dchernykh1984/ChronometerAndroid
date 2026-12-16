@@ -40,15 +40,7 @@ class UploadWorker(
                 }
                 Triple(settings, items, app.settingsStore.clientRevision())
             }
-        val outcome =
-            app.uploadClient.upload(
-                siteUrl = settings.siteUrl,
-                token = settings.token,
-                deviceId = settings.deviceUuid,
-                pointNumber = settings.pointNumber,
-                items = items,
-                clientRevision = revision,
-            )
+        val outcome = app.uploadClient.upload(settings, items, revision)
         // A replaced/cancelled request must not overwrite the current diagnostic.
         currentCoroutineContext().ensureActive()
         outcome.error?.let { app.uploadErrorStore.record(id.toString(), it) }
