@@ -86,7 +86,8 @@ app/src/main/kotlin/com/dchernykh/chronometer/
                                 worker
   net/UploadClient.kt           + "priority" in buildPayload
   work/UploadWorker.kt          + passes it; after a success, sentPriority and, for a newer setting, the next upload
-                                appended
+                                in place of the finished one; past the growing pauses, the next try five minutes
+                                on, appended behind the try running
   io/BackupWriter.kt            + results.source.txt, written atomically
   data/CutoffRepository.kt      + the sidecar's writer, its own coroutine apart from the press, asked after every
                                 snapshot and a new competition; its warning; a priority the site took or lacks
@@ -94,6 +95,8 @@ app/src/main/kotlin/com/dchernykh/chronometer/
                                 priority the site lacks); the sidecar warning's state for the main screen
   io/Sidecar.kt                 + the sidecar's text
   ui/SettingsScreen.kt          + the "Priority" field with its hint; Save off for a value out of range
+  ui/WholeNumberField.kt        + one field for a whole number of a range, the priority's and the dead time's
+  ui/SourceSettings.kt          + the dead time on that field, as it was
   ui/MainScreen.kt              + the sidecar's warning, beside the file warning and apart from it
 app/src/main/res/values*/strings.xml   + the words, in three languages
 docs/server-protocol.md         + the field; the revision rises after a change of the priority too
