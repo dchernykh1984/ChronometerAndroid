@@ -27,6 +27,14 @@ class SidecarTest {
     }
 
     @Test
+    fun theIdIsCutByCharactersAsTheGeneratorCountsThemNeverInsideOne() {
+        // A character outside the basic plane is two Kotlin chars; the generator and the site count one.
+        val bike = String(Character.toChars(0x1F6B4))
+        val text = Sidecar.text("a" + bike.repeat(70), 50, 0)
+        assertEquals("device_id=a" + bike.repeat(63), text.lines().first())
+    }
+
+    @Test
     fun anIdWithNothingLeftNamesNone() {
         assertEquals("priority=50\nstream=crossings\npoint=0\n", Sidecar.text(" # ", 50, 0))
     }
