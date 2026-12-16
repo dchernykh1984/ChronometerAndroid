@@ -31,7 +31,10 @@ Facts about the app are from its code on 2026-12-14 (main 779f19b).
   revision from one read of the preferences (`prefs.all`), so a save landing between two reads never sends the old
   number at the new revision.
 - **After a success only**: when the setting differs from what that upload carried, the worker raises the revision
-  and enqueues the next upload with `ExistingWorkPolicy.APPEND_OR_REPLACE`, so the work running is not cancelled.
+  and enqueues the next upload in place of its own work, whose job is done (`ExistingWorkPolicy.REPLACE`, as every
+  upload): a chain never keeps the sent upload ahead of the next, where the main screen would say "sent" over the
+  next one's refusal (code review, cycle 2). The five-minute try below is appended instead: it must wait for the
+  work running and never cancel an upload a press queued meanwhile.
   A failure retries with a linear backoff from 30 s (set on the work, where today WorkManager's default doubles to
   five hours), and from the tenth try the worker ends and enqueues the next with a five-minute delay, as each try
   so queued does in its turn, so no pause is longer than the desktop's five minutes, nor shorter once it is

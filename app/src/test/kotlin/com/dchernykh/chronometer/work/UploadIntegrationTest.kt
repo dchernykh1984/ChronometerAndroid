@@ -107,6 +107,23 @@ class UploadIntegrationTest {
         }
     }
 
+    /**
+     * The network back until every upload queued has run to its end, those the uploads queue as
+     * they end too: each released once, as WorkManager releases it.
+     */
+    private fun networkBackThroughTheChain() {
+        val driver = checkNotNull(WorkManagerTestInitHelper.getTestDriver(app))
+        val released = mutableSetOf<java.util.UUID>()
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (uploadWork().any { !it.state.isFinished }) {
+            check(System.nanoTime() < deadline) { "upload still ${uploadWork().map { it.state }}" }
+            uploadWork()
+                .filter { it.state == WorkInfo.State.ENQUEUED && released.add(it.id) }
+                .forEach { driver.setAllConstraintsMet(it.id) }
+            Thread.sleep(10)
+        }
+    }
+
     @Test
     fun recordsWriteTheFullResultsFileAndQueueTheUpload() =
         runTest {
@@ -354,13 +371,39 @@ class UploadIntegrationTest {
             repository.record("11", CutoffEvent.NEXT_LAP)
             app.settingsStore.save(app.settingsStore.load().copy(priority = 2))
             val revision = app.settingsStore.clientRevision()
-            val queued = uploadWork().size
+            val queued = uploadWork().map { it.id }.toSet()
 
             app.cutoffRepository.uploadTook(PRIORITY_DEFAULT) // the upload carried the old number
 
             assertEquals(PRIORITY_DEFAULT, app.settingsStore.sentPriority())
             assertEquals(revision + 1, app.settingsStore.clientRevision())
-            assertTrue(uploadWork().size > queued)
+            assertTrue(uploadWork().any { it.id !in queued && it.state == WorkInfo.State.ENQUEUED })
+        }
+
+    @Test
+    fun aFollowUpRefusedForGoodIsShownFailedNotHiddenBehindTheUploadBeforeIt() =
+        runTest {
+            configureUpload(pointNumber = 0)
+            // The first upload's answer finds the priority changed while it flew -- a save whose own
+            // upload missed it --, and the follow-up it leaves is refused for good.
+            server.dispatcher =
+                object : Dispatcher() {
+                    private var answered = 0
+
+                    override fun dispatch(request: RecordedRequest): MockResponse =
+                        if (answered++ == 0) {
+                            app.settingsStore.save(app.settingsStore.load().copy(priority = 2))
+                            MockResponse().setResponseCode(200)
+                        } else {
+                            MockResponse().setResponseCode(403)
+                        }
+                }
+            repository.record("11", CutoffEvent.NEXT_LAP)
+
+            networkBackThroughTheChain()
+
+            assertEquals(2, server.requestCount)
+            assertEquals(UploadStatus.FAILED, uploadStatus())
         }
 
     @Test
