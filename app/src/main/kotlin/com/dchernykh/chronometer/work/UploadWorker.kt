@@ -50,9 +50,9 @@ class UploadWorker(
                 app.cutoffRepository.uploadTook(settings.priority)
                 Result.success(workDataOf(SENT to true))
             }
-            // The tries' pause grows by 30 s; past five minutes the next try waits five, a work of its own.
+            // The tries' pause grows by 30 s; past five minutes every next try waits five, a work of its own.
             UploadResult.RETRY ->
-                if (runAttemptCount < LAST_GROWING_TRY) {
+                if (!inputData.getBoolean(LATER, false) && runAttemptCount < LAST_GROWING_TRY) {
                     Result.retry()
                 } else {
                     // The reason stays on screen while the next try waits: the error is that work's now.
@@ -70,5 +70,8 @@ class UploadWorker(
 
         /** The try whose pause would pass five minutes: 30 s more for each one before it. */
         const val LAST_GROWING_TRY = 10
+
+        /** True in the input of a try queued five minutes on: its failure queues the next five on. */
+        const val LATER = "later"
     }
 }
