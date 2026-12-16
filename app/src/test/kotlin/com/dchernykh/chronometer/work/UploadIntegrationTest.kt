@@ -387,6 +387,27 @@ class UploadIntegrationTest {
         }
 
     @Test
+    fun theReasonOfTheLastFailureStaysShownWhileTheNextTryWaitsFiveMinutes() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(503))
+            configureUpload(pointNumber = 0)
+            repository.record("11", CutoffEvent.NEXT_LAP)
+            WorkManager
+                .getInstance(app)
+                .cancelAllWork()
+                .result
+                .get()
+            TestListenableWorkerBuilder<UploadWorker>(app)
+                .setRunAttemptCount(UploadWorker.LAST_GROWING_TRY)
+                .build()
+                .doWork()
+
+            val shown = uploadDiagnosticsOf(uploadWork(), app.uploadErrorStore.error.value)
+            assertEquals(UploadStatus.PENDING, shown.status)
+            assertTrue(shown.error.toString(), shown.error!!.contains("HTTP 503"))
+        }
+
+    @Test
     fun aPriorityTheSiteLacksIsSentAtStartAndOneNeverSentWaits() =
         runTest {
             configureUpload(pointNumber = 0)

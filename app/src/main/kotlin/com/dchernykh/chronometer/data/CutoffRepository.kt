@@ -32,6 +32,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 
@@ -344,10 +345,11 @@ class CutoffRepository(
             }
         }
 
-    /** A failing upload past its growing pauses: the next try in five minutes, a work of its own. */
-    fun uploadLater() {
-        enqueueUpload(ExistingWorkPolicy.APPEND_OR_REPLACE, delayMinutes = LATER_MINUTES)
-    }
+    /**
+     * A failing upload past its growing pauses: the next try in five minutes, a work of its own.
+     * Its id, for the reason shown while it waits; null when it could not be queued.
+     */
+    fun uploadLater(): UUID? = enqueueUpload(ExistingWorkPolicy.APPEND_OR_REPLACE, delayMinutes = LATER_MINUTES)
 
     /**
      * At start: a priority the site has not taken -- saved just before the app was killed, or
@@ -367,13 +369,14 @@ class CutoffRepository(
 
     /**
      * An upload that cannot be queued is no file problem, so it is no file warning: it is
-     * logged, and the next change or settings save queues it again.
+     * logged, and the next change or settings save queues it again. The id of the work queued,
+     * null when none could be.
      */
     @Suppress("TooGenericExceptionCaught")
     private fun enqueueUpload(
         policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE,
         delayMinutes: Long = 0,
-    ) {
+    ): UUID? {
         val request =
             OneTimeWorkRequestBuilder<UploadWorker>()
                 .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
@@ -382,12 +385,14 @@ class CutoffRepository(
                 .setConstraints(
                     Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
                 ).build()
-        try {
+        return try {
             WorkManager
                 .getInstance(context)
                 .enqueueUniqueWork(UPLOAD_WORK, policy, request)
+            request.id
         } catch (failure: Exception) {
             Log.w(TAG, "upload not queued", failure)
+            null
         }
     }
 

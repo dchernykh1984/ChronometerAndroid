@@ -55,7 +55,9 @@ class UploadWorker(
                 if (runAttemptCount < LAST_GROWING_TRY) {
                     Result.retry()
                 } else {
-                    app.cutoffRepository.uploadLater()
+                    // The reason stays on screen while the next try waits: the error is that work's now.
+                    val next = app.cutoffRepository.uploadLater()
+                    outcome.error?.takeIf { next != null }?.let { app.uploadErrorStore.record(next.toString(), it) }
                     Result.success()
                 }
             UploadResult.GIVE_UP -> Result.failure()
