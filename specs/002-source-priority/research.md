@@ -14,15 +14,15 @@ Facts about the app are from its code on 2026-12-14 (main 779f19b).
 
 ## R2. Where a change is caught, and what it sends
 
-- **Decision**: `ChronometerViewModel.saveSettings` compares the priority, the point, the device id and the folder
-  before and after the save, as it compares the folder today. `SettingsStore.save` raises `client_revision` in the
-  same `prefs.edit` when the priority changes, so no upload carries the new number at an old revision (the site
-  keeps its stored priority for a repeat at the same revision). Then a new repository entry,
-  `CutoffRepository.settingsChanged(before, after)`, under `mutationMutex`:
-  - **the priority changed**: an upload enqueued, the items the same, so the site takes the new number with the
-    larger revision. No snapshot and no backup file are written: no cutoff changed, and `backup/<id>-N.txt` names
-    an edit of a cutoff (README);
-  - **the priority, the point, the device id or the folder changed**: the sidecar is due again (R3).
+- **Decision**: `SettingsStore.save` raises `client_revision` in the same `prefs.edit` when the priority changes, so
+  no upload carries the new number at an old revision (the site keeps its stored priority for a repeat at the same
+  revision). Then `ChronometerViewModel.saveSettings`, as today:
+  - **the upload**: `uploadPendingCutoffs` enqueues one, the items the same, so the site takes the new number with
+    the larger revision. No snapshot and no backup file are written: no cutoff changed, and `backup/<id>-N.txt`
+    names an edit of a cutoff (README);
+  - **the sidecar**: every save asks its writer, which writes only what differs from the file (R3), so a new
+    priority, point, device id or folder reaches it and a save of nothing new writes nothing. No comparison of the
+    settings before and after is needed: the file is what is compared.
 - **The save itself** goes on sending the snapshot as today (`uploadPendingCutoffs`, at the revision it holds),
   which carries the point and the device id; they get no new revision of their own.
 - **What the site took**: `sentPriority`, a key of its own in the preferences -- not a field of `Settings`, whose
@@ -55,9 +55,10 @@ Facts about the app are from its code on 2026-12-14 (main 779f19b).
   is in the folder it writes to, judged when it writes, so a folder changed while a request waits gets no lone
   sidecar. It is asked:
   - at start, when `results.txt` is in the folder and the sidecar is missing or names other values;
-  - after a snapshot whose folder's sidecar this run has not written with the current values -- kept in memory, so
-    a press compares values and writes nothing more: the first `results.txt` of a fresh folder or of a new one gets
-    its sidecar with its first snapshot;
+  - after every snapshot: the press only asks, never waits, and the writer compares the current values with what
+    the file holds, so it writes nothing more while they agree; the first `results.txt` of a fresh folder or of a
+    new one gets its sidecar with its first snapshot, and a sidecar deleted by hand comes back with the next one
+    (the desktop chronometer's first code review found a writer that trusted its memory left a deleted one gone);
   - at once after a change of the priority, the point, the device id or the folder (R2), when `results.txt` is in
     the folder; else with the first snapshot there;
   - after "New competition", which empties `results.txt` in place (`resetResults`) and resets the point to 0

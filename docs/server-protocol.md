@@ -51,9 +51,17 @@ Common fields:
   "competition_token": "competition-token",
   "device_id": "device-uuid",
   "items": ["70123#12:34:56.789#nextLap#"],
-  "client_revision": 42
+  "client_revision": 42,
+  "priority": 50
 }
 ```
+
+`priority` is how far this chronometer is trusted among the event's timing
+sources, 1-99, a smaller number the more, 50 by default as in every timing
+program (specs/002-source-priority). A site that does not know the field ignores
+it. A failing upload is tried again 30 s later, then 30 s more each try; from the
+tenth try the next waits five minutes, so a network that is up but fails never
+leaves the site without a change for longer.
 
 Remote-point uploads also include:
 
@@ -79,7 +87,11 @@ per-cutoff mutations. `client_revision` is incremented after every recorded
 cutoff. The server must accept only the newest revision for a
 `(competition_token, device_id, point_number)` stream and reject stale
 snapshots, so retries or duplicated network deliveries cannot create duplicated
-cutoffs.
+cutoffs. A change of the priority raises it too, in the same save: the items are
+the same, and the site, which keeps what it holds for a repeat of a revision,
+takes the new number only with a newer one. A priority changed while an upload
+runs follows it with the next revision; one the site never took -- the app killed
+right after the save -- goes at the next start.
 
 `client_revision` never goes back, not even on "New competition" (settings
 screen). A referee may start over and enter the same competition's token again
