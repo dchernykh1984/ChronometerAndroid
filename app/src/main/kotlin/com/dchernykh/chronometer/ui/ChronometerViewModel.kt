@@ -89,6 +89,8 @@ class ChronometerViewModel(
 
     init {
         viewModelScope.launch(logged) { chips.ensureMap() }
+        // A priority saved just before the app was killed, or while the site was out of reach.
+        viewModelScope.launch(logged) { repository.sendAPriorityTheSiteLacks() }
     }
 
     /** Beam breaks waiting for a number, oldest first. */
