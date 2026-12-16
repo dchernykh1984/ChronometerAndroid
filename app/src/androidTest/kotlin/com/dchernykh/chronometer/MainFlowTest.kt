@@ -34,6 +34,7 @@ import androidx.work.WorkManager
 import com.dchernykh.chronometer.data.AppLanguage
 import com.dchernykh.chronometer.data.CutoffEvent
 import com.dchernykh.chronometer.data.CutoffRepository
+import com.dchernykh.chronometer.data.PRIORITY_DEFAULT
 import com.dchernykh.chronometer.data.SettingsStore
 import com.dchernykh.chronometer.data.ThemeMode
 import com.dchernykh.chronometer.service.RaceService
@@ -177,6 +178,8 @@ class MainFlowTest {
                 beamDevice = DeviceId.TEST_BEAM,
                 chipsDevice = DeviceId.TEST_CHIPS,
                 deadTimeS = 5,
+                // A test that saves its own leaves it for the next test and the next run otherwise.
+                priority = PRIORITY_DEFAULT,
             ),
         )
     }
