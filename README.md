@@ -165,9 +165,16 @@ pre-commit run --all-files
 ## Using the app
 
 Open **Settings** (top bar) to configure the site URL and upload token, the
-control-point number, the data folder, the number input type, finish mode, theme
-and language, and to grant file access. Recording works without any of this;
-uploads require a URL and a token.
+control-point number, the priority, the data folder, the number input type,
+finish mode, theme and language, and to grant file access. Recording works
+without any of this; uploads require a URL and a token.
+
+The **priority** (1-99, 50 by default) says how far this chronometer is trusted
+among the event's timing sources -- a smaller number the more -- when the
+protocol generator sees two of them time one rider. It goes with every upload,
+and into `results.source.txt` beside `results.txt` for a meeting run from the
+files (specs/002-source-priority). A warning on the main screen says when that
+file cannot be written; the cutoffs are saved all the same.
 
 The upload line on the main screen says whether the snapshot is queued (waiting
 for the network or a retry), uploading, sent (the site took it) or failed; a
@@ -260,8 +267,9 @@ stream on the site, including when uploads are enabled later.
 "New competition" clears the cutoff list, the beam breaks waiting, the chip reads
 and passes, the upload token and the point number, and moves `start.txt`,
 `chip_reads.txt` and `beam_breaks.txt` into `backup/<name>-<millis>.txt`, so the
-next competition starts without the last one's chip map. It **keeps the
-backups**; settings show the data folder's size so you can clean old backups up
+next competition starts without the last one's chip map. The priority stays,
+and `results.source.txt` beside the emptied `results.txt` names point 0. It
+**keeps the backups**; settings show the data folder's size so you can clean old backups up
 manually. While an upload has not gone through (queued, running or waiting to
 retry), it asks first: the cutoffs not sent yet are still being uploaded, and
 going on deletes that upload, so they are never sent. **Wait** closes the question

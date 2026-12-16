@@ -12,7 +12,14 @@ storage**:
 
 - `results.txt` - the exact input format consumed, unchanged, by the existing
   desktop referee tools (`WindowsChronometerPython`, `StartProtocolMakerPython`);
-- `backup/<millis>.txt` - an immutable snapshot per press.
+- `backup/<millis>.txt` - an immutable snapshot per press;
+- `results.source.txt` - beside `results.txt`, this chronometer's device id,
+  priority, stream and point in the protocol generator's format
+  (specs/002-source-priority/contracts/sidecar.md), written in one step by a
+  writer of its own, apart from the press, when it differs from what the file
+  holds;
+- `start.txt`, `chip_reads.txt`, `beam_breaks.txt` - the start list and the raw
+  reads of the cutoff sources (README).
 
 Referees copy/inspect these files with a file manager or a cable on site, so the
 files must live at a **plain, predictable filesystem path** (e.g.

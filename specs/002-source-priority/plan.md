@@ -4,7 +4,8 @@
 
 **Input**: Feature specification from `/specs/002-source-priority/spec.md`
 
-**Status**: A plan only, made at the maintainer's word of 2026-12-14. No code is written until they say so.
+**Status**: Built in this pull request, at the maintainer's word of 2026-12-16 ("implement the other apps"); the
+plan, made at their word of 2026-12-14, says what the code does.
 
 ## Summary
 
@@ -50,7 +51,7 @@ cutoff exists or slows recording (constitution II, IV).
 | Principle | How the plan keeps it |
 | --- | --- |
 | I. Cutoffs only | The app only says how far it is trusted; the choice is the protocol generator's. |
-| II. Durable first | The sidecar is written by a writer of its own, apart from the snapshot and never under `mutationMutex`; a press only compares values in memory. Its failure is a warning of its own, which never says a cutoff was not saved. |
+| II. Durable first | The sidecar is written by a writer of its own, apart from the snapshot and never under `mutationMutex`; a press only asks it, and the writer compares with the file. Its failure is a warning of its own, which never says a cutoff was not saved. |
 | III. Offline first | The priority is kept on the phone and in the folder; the upload only carries it, when the network allows. |
 | IV. Nothing stops the referee | The setting is on the settings screen; a change of it enqueues an upload, never waits for one. |
 | V. Formats are a shared contract | `results.txt` and its lines do not change; the sidecar is the shared contract every timing program writes. |
@@ -87,11 +88,11 @@ app/src/main/kotlin/com/dchernykh/chronometer/
   work/UploadWorker.kt          + passes it; after a success, sentPriority and, for a newer setting, the next upload
                                 appended
   io/BackupWriter.kt            + results.source.txt, written atomically
-  data/CutoffRepository.kt      + settingsChanged(before, after): an upload for a new priority; the sidecar due for a
-                                new priority, point, device id or folder, written apart from the press; its warning
-  ui/ChronometerViewModel.kt    + saveSettings compares the four settings before and after; init runs the start's
-                                checks (the sidecar, a priority the site lacks); the sidecar warning's state for the
-                                main screen
+  data/CutoffRepository.kt      + the sidecar's writer, its own coroutine apart from the press, asked after every
+                                snapshot and a new competition; its warning; a priority the site took or lacks
+  ui/ChronometerViewModel.kt    + saveSettings asks the sidecar; init runs the start's checks (the sidecar, a
+                                priority the site lacks); the sidecar warning's state for the main screen
+  io/Sidecar.kt                 + the sidecar's text
   ui/SettingsScreen.kt          + the "Priority" field with its hint; Save off for a value out of range
   ui/MainScreen.kt              + the sidecar's warning, beside the file warning and apart from it
 app/src/main/res/values*/strings.xml   + the words, in three languages

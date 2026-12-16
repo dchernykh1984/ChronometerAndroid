@@ -6,7 +6,8 @@ even fully killed and relaunched. Each piece of state has a durable home:
 | State | Where it lives | Survives minimize | Survives process death |
 | --- | --- | --- | --- |
 | Recorded cutoffs | Room (`cutoffs` table, on disk) | yes | yes - reloaded from Room |
-| Settings (url, token, point, folder, input type, finish mode, theme) | SharedPreferences | yes | yes - reloaded from prefs |
+| Settings (url, token, point, priority, folder, input type, finish mode, theme) | SharedPreferences | yes | yes - reloaded from prefs |
+| The priority the site last took | SharedPreferences (`sent_priority`) | yes | yes - one the site lacks is sent at start |
 | Chip reads, each with the bib it went to | Room (`chip_reads`) | yes | yes |
 | Passes: a bib's reads less than the dead time apart | Room (`passes`) | yes | yes - a read after a restart joins its pass, so no second cutoff |
 | Beam breaks waiting for a number | Room (`pending_breaks`) | yes | yes - still waiting, oldest first |
