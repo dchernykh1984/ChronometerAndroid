@@ -239,6 +239,63 @@ class SettingsStoreTest {
         store.save(store.load().copy(beamBoards = listOf(RADIO)))
         assertEquals(listOf(RADIO), store.load().beamBoards) // saved once: the pick, not the old name
     }
+
+    @Test
+    fun aFreshInstallReadsPriority50AndKeepsOneSetThroughARestartAndANewCompetition() {
+        assertEquals(PRIORITY_DEFAULT, store.load().priority)
+        store.save(store.load().copy(priority = 2))
+        assertEquals(2, SettingsStore(RuntimeEnvironment.getApplication()).load().priority)
+        store.resetForNewCompetition()
+        assertEquals(2, store.load().priority)
+    }
+
+    @Test
+    fun aStoredPriorityOutOfRangeReadsAs50AndOneOutOfRangeIsNeverSaved() {
+        settingsPrefs().edit().putInt("priority", 0).commit()
+        assertEquals(PRIORITY_DEFAULT, store.load().priority)
+        store.save(store.load().copy(priority = 7))
+        store.save(store.load().copy(priority = 100))
+        assertEquals(7, store.load().priority)
+    }
+
+    @Test
+    fun aChangedPriorityRaisesTheRevisionAndMakesWhatTheSiteHoldsUnknownInOneSave() {
+        store.recordSentPriority(50)
+        val revision = store.clientRevision()
+        store.save(store.load().copy(priority = 2))
+        assertEquals(revision + 1, store.clientRevision())
+        assertEquals(SENT_PRIORITY_UNKNOWN, store.sentPriority())
+        val (settings, read) = store.loadWithRevision()
+        assertEquals(2 to revision + 1, settings.priority to read)
+    }
+
+    @Test
+    fun aSaveLeavingThePriorityChangesNoRevisionAndKeepsWhatTheSiteHolds() {
+        store.recordSentPriority(50)
+        val revision = store.clientRevision()
+        store.save(store.load().copy(token = "another"))
+        assertEquals(revision, store.clientRevision())
+        assertEquals(50, store.sentPriority())
+    }
+
+    @Test
+    fun aPriorityNeverSentStaysNoneWhenChanged() {
+        assertEquals(null, store.sentPriority())
+        store.save(store.load().copy(priority = 2))
+        assertEquals(null, store.sentPriority())
+    }
+
+    @Test
+    fun aNewCompetitionForgetsWhatTheLastEventsSiteTook() {
+        store.recordSentPriority(2)
+        store.resetForNewCompetition()
+        assertEquals(null, store.sentPriority())
+    }
+
+    private fun settingsPrefs() =
+        RuntimeEnvironment
+            .getApplication()
+            .getSharedPreferences("chronometer_settings", Context.MODE_PRIVATE)
 }
 
 private val USB = BoardPick(BoardLink.USB, USB_KEY, "beam-rp2040")
