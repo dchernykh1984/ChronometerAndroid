@@ -333,8 +333,9 @@ class CutoffRepository(
 
     /**
      * The site took an upload carrying [priority] (spec 002, R2): recorded, and when the setting
-     * changed meanwhile, the next upload follows it with a new revision -- after the work running,
-     * never in its place.
+     * changed meanwhile, the next upload follows it with a new revision. It takes the place of the work
+     * that took this one, whose job is done: a chain never keeps a sent upload ahead of a later one,
+     * where the line on screen would say "sent" over that one's refusal.
      */
     suspend fun uploadTook(priority: Int) =
         mutationMutex.withLock {
@@ -342,7 +343,7 @@ class CutoffRepository(
             val settings = settingsStore.load()
             if (settings.priority != priority && settings.isUploadReady) {
                 settingsStore.nextClientRevision()
-                enqueueUpload(ExistingWorkPolicy.APPEND_OR_REPLACE)
+                enqueueUpload()
             }
         }
 
