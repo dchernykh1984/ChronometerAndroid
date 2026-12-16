@@ -60,10 +60,17 @@ data class Settings(
     val chipsDevice: DeviceId = DeviceId.TEST_CHIPS,
     /** Chip reads of one bib closer than this are one pass (spec FR-010). */
     val deadTimeS: Int = DEFAULT_DEAD_TIME_S,
+    /**
+     * How far this chronometer is trusted among an event's timing sources (spec 002): a smaller
+     * number the more, the same default in every timing program, so equal numbers change nothing.
+     */
+    val priority: Int = PRIORITY_DEFAULT,
 )
 
 const val DEFAULT_DEAD_TIME_S = 5
 val DEAD_TIME_RANGE_S = 1..120
+const val PRIORITY_DEFAULT = 50
+val PRIORITY_RANGE = 1..99
 
 private val ALLOWED_UPLOAD_SCHEMES = setOf("http", "https")
 

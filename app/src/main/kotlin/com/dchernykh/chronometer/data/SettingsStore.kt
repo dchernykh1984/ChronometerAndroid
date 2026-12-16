@@ -21,7 +21,11 @@ import java.util.UUID
  * SharedPreferences. That storage is app-private and Auto Backup is disabled
  * (see AndroidManifest `allowBackup=false`), but the token should be moved to
  * Android Keystore-backed storage before wider distribution.
+ *
+ * Its many functions are one place that reads and writes every setting and the upload's own
+ * counters, the priority's among them (spec 002).
  */
+@Suppress("TooManyFunctions")
 class SettingsStore(
     context: Context,
 ) {
@@ -38,32 +42,65 @@ class SettingsStore(
 
     fun load(): Settings {
         ensureDeviceUuid()
+        return settingsOf(prefs.all)
+    }
+
+    /**
+     * The settings and the revision from one read of the store, so a save landing between two
+     * reads never pairs the old priority with the new revision (spec 002, R2): the upload's.
+     */
+    fun loadWithRevision(): Pair<Settings, Long> {
+        ensureDeviceUuid()
+        val all = prefs.all
+        return settingsOf(all) to revisionOf(all)
+    }
+
+    private fun settingsOf(all: Map<String, *>): Settings {
+        fun text(key: String): String? = all[key] as? String
+
+        fun flag(
+            key: String,
+            default: Boolean,
+        ): Boolean = all[key] as? Boolean ?: default
         return Settings(
-            siteUrl = prefs.getString(KEY_URL, "").orEmpty(),
-            token = prefs.getString(KEY_TOKEN, "").orEmpty(),
-            pointNumber = prefs.getInt(KEY_POINT, 0),
-            deviceUuid = prefs.getString(KEY_UUID, "").orEmpty(),
-            folderPath = prefs.getString(KEY_FOLDER, null) ?: defaultFolderPath(),
-            sendEnabled = prefs.getBoolean(KEY_SEND, false),
-            numericInput = prefs.getBoolean(KEY_NUMERIC, true),
-            finishMode = prefs.getBoolean(KEY_FINISH, false),
-            themeMode = readThemeMode(),
-            language = AppLanguage.fromName(prefs.getString(KEY_LANG, null)),
-            cutoffSource = SourceKind.fromName(prefs.getString(KEY_SOURCE, null)),
-            beamDevice = DeviceId.fromName(prefs.getString(KEY_BEAM_DEVICE, null), SourceKind.BEAM),
+            siteUrl = text(KEY_URL).orEmpty(),
+            token = text(KEY_TOKEN).orEmpty(),
+            pointNumber = all[KEY_POINT] as? Int ?: 0,
+            deviceUuid = text(KEY_UUID).orEmpty(),
+            folderPath = text(KEY_FOLDER) ?: defaultFolderPath(),
+            sendEnabled = flag(KEY_SEND, false),
+            numericInput = flag(KEY_NUMERIC, true),
+            finishMode = flag(KEY_FINISH, false),
+            themeMode =
+                runCatching { ThemeMode.valueOf(text(KEY_THEME) ?: ThemeMode.SYSTEM.name) }
+                    .getOrDefault(ThemeMode.SYSTEM),
+            language = AppLanguage.fromName(text(KEY_LANG)),
+            cutoffSource = SourceKind.fromName(text(KEY_SOURCE)),
+            beamDevice = DeviceId.fromName(text(KEY_BEAM_DEVICE), SourceKind.BEAM),
             beamBoards =
-                prefs.getString(KEY_BEAM_BOARDS, null)?.let(::decodePicks)
-                    ?: carriedOverPick(
-                        prefs.getString(KEY_BEAM_DEVICE, null),
-                        prefs.getString(KEY_BEAM_BOARD, "").orEmpty(),
-                    ),
-            chipsDevice = DeviceId.fromName(prefs.getString(KEY_CHIPS_DEVICE, null), SourceKind.CHIPS),
-            deadTimeS = prefs.getInt(KEY_DEAD_TIME, DEFAULT_DEAD_TIME_S).coerceIn(DEAD_TIME_RANGE_S),
+                text(KEY_BEAM_BOARDS)?.let(::decodePicks)
+                    ?: carriedOverPick(text(KEY_BEAM_DEVICE), text(KEY_BEAM_BOARD).orEmpty()),
+            chipsDevice = DeviceId.fromName(text(KEY_CHIPS_DEVICE), SourceKind.CHIPS),
+            deadTimeS = (all[KEY_DEAD_TIME] as? Int ?: DEFAULT_DEAD_TIME_S).coerceIn(DEAD_TIME_RANGE_S),
+            priority = priorityOf(all),
         )
     }
 
     fun save(settings: Settings) {
+        val priorityBefore = priorityOf(prefs.all)
+        // One out of range is no priority: the one stored stays, as the dead time's does.
+        val priority = settings.priority.takeIf { it in PRIORITY_RANGE } ?: priorityBefore
         prefs.edit {
+            putInt(KEY_PRIORITY, priority)
+            if (priority != priorityBefore) {
+                // In the same edit: no upload carries the new number at an old revision -- the
+                // site keeps its number for a repeat of one --, and what the site holds is
+                // unknown until an upload of it succeeds (spec 002, R2).
+                putLong(KEY_REV, clientRevision() + 1)
+                if (prefs.contains(KEY_SENT_PRIORITY)) {
+                    putInt(KEY_SENT_PRIORITY, SENT_PRIORITY_UNKNOWN)
+                }
+            }
             putString(KEY_URL, settings.siteUrl.trim())
             putString(KEY_TOKEN, settings.token.trim())
             putInt(KEY_POINT, settings.pointNumber)
@@ -87,9 +124,18 @@ class SettingsStore(
         }
     }
 
-    private fun readThemeMode(): ThemeMode =
-        runCatching { ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: ThemeMode.SYSTEM.name) }
-            .getOrDefault(ThemeMode.SYSTEM)
+    /**
+     * The priority the last successful upload carried: null when none has since this version (the
+     * first cutoff carries the number), [SENT_PRIORITY_UNKNOWN] from a save that changed it until
+     * an upload of it succeeds.
+     */
+    fun sentPriority(): Int? =
+        if (prefs.contains(KEY_SENT_PRIORITY)) prefs.getInt(KEY_SENT_PRIORITY, SENT_PRIORITY_UNKNOWN) else null
+
+    /** The site took an upload carrying [priority]. */
+    fun recordSentPriority(priority: Int) {
+        prefs.edit { putInt(KEY_SENT_PRIORITY, priority) }
+    }
 
     /**
      * Start a new competition: clear the upload token and reset the control point to
@@ -105,6 +151,9 @@ class SettingsStore(
             putString(KEY_TOKEN, "")
             putInt(KEY_POINT, 0)
             putBoolean(KEY_EMPTY_SNAPSHOT, false)
+            // The priority stays, as the site's address does; what the last event's site took is
+            // no word on the next one's.
+            remove(KEY_SENT_PRIORITY)
         }
     }
 
@@ -113,12 +162,18 @@ class SettingsStore(
      * since it counts every cutoff the device ever records; versions up to 0.6.1 stored
      * it as an Int, which getLong would refuse with a ClassCastException, so both are read.
      */
-    fun clientRevision(): Long =
-        when (val stored = prefs.all[KEY_REV]) {
+    fun clientRevision(): Long = revisionOf(prefs.all)
+
+    private fun revisionOf(all: Map<String, *>): Long =
+        when (val stored = all[KEY_REV]) {
             is Long -> stored
             is Int -> stored.toLong()
             else -> 0L
         }
+
+    /** The stored priority; one outside 1-99, written by hand or an older build, reads as 50. */
+    private fun priorityOf(all: Map<String, *>): Int =
+        (all[KEY_PRIORITY] as? Int)?.takeIf { it in PRIORITY_RANGE } ?: PRIORITY_DEFAULT
 
     /** Bump the revision on each cutoff so the newest snapshot is always accepted. */
     fun nextClientRevision(): Long {
@@ -159,8 +214,13 @@ class SettingsStore(
         const val KEY_BEAM_BOARDS = "beam_boards"
         const val KEY_REV = "client_revision"
         const val KEY_EMPTY_SNAPSHOT = "allow_empty_snapshot"
+        const val KEY_PRIORITY = "priority"
+        const val KEY_SENT_PRIORITY = "sent_priority"
     }
 }
+
+/** [SettingsStore.sentPriority] while a changed priority has not reached the site. */
+const val SENT_PRIORITY_UNKNOWN = 0
 
 /**
  * The board an older version read, [device] its beam then and [named] the board's name typed, as
