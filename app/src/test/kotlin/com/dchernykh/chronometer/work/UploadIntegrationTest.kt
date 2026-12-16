@@ -369,6 +369,12 @@ class UploadIntegrationTest {
             server.enqueue(MockResponse().setResponseCode(503))
             configureUpload(pointNumber = 0)
             repository.record("11", CutoffEvent.NEXT_LAP)
+            // The cutoff's own upload goes: only what the try past the growing pauses leaves is looked at.
+            WorkManager
+                .getInstance(app)
+                .cancelAllWork()
+                .result
+                .get()
             val worker =
                 TestListenableWorkerBuilder<UploadWorker>(app)
                     .setRunAttemptCount(UploadWorker.LAST_GROWING_TRY)
@@ -376,7 +382,8 @@ class UploadIntegrationTest {
 
             assertEquals(ListenableWorker.Result.success(), worker.doWork())
 
-            assertTrue(uploadWork().any { it.state == WorkInfo.State.ENQUEUED })
+            val waiting = uploadWork().filter { it.state == WorkInfo.State.ENQUEUED }
+            assertEquals(listOf(TimeUnit.MINUTES.toMillis(5)), waiting.map { it.initialDelayMillis })
         }
 
     @Test
