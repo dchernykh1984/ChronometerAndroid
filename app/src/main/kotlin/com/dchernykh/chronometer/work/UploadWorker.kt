@@ -14,12 +14,15 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Uploads the current snapshot of cutoffs. Enqueued with a CONNECTED constraint
- * so it runs off the UI thread and is retried automatically when the network
- * returns (even after the app was closed). Transient failures return retry;
- * permanent (configuration) failures return failure so WorkManager stops
- * retrying them. Only a snapshot the site took is a success saying [SENT]; nothing
- * to send -- a fresh empty list, or settings that no longer send where the work was
- * not cancelled -- is a success without it, shown as no upload.
+ * so it runs off the UI thread and is tried again when the network returns (even
+ * after the app was closed). A transient failure is retried, the pause growing by
+ * 30 s a try; from [LAST_GROWING_TRY], and for every try queued five minutes on
+ * ([LATER]), the work ends and the next try is a work of its own five minutes on,
+ * which the failure's reason goes with. A permanent (configuration) failure is a
+ * failure, which nothing retries. Only a snapshot the site took is a success saying
+ * [SENT]; nothing to send -- a fresh empty list, or settings that no longer send
+ * where the work was not cancelled -- and a try handed on are successes without it,
+ * shown as no upload or as the next one waiting.
  */
 class UploadWorker(
     context: Context,
