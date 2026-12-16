@@ -29,7 +29,8 @@ class UploadWorker(
         val app = applicationContext as ChronometerApp
         val (settings, items, revision) =
             CutoffRepository.mutationMutex.withLock {
-                val settings = app.settingsStore.load()
+                // One read of both: a save between two would send the old priority at the new revision.
+                val (settings, revision) = app.settingsStore.loadWithRevision()
                 val items =
                     app.database
                         .cutoffDao()
@@ -38,15 +39,25 @@ class UploadWorker(
                 if (!settings.isUploadReady || (items.isEmpty() && !app.settingsStore.allowsEmptySnapshot())) {
                     return Result.success()
                 }
-                Triple(settings, items, app.settingsStore.clientRevision())
+                Triple(settings, items, revision)
             }
         val outcome = app.uploadClient.upload(settings, items, revision)
         // A replaced/cancelled request must not overwrite the current diagnostic.
         currentCoroutineContext().ensureActive()
         outcome.error?.let { app.uploadErrorStore.record(id.toString(), it) }
         return when (outcome.result) {
-            UploadResult.SUCCESS -> Result.success(workDataOf(SENT to true))
-            UploadResult.RETRY -> Result.retry()
+            UploadResult.SUCCESS -> {
+                app.cutoffRepository.uploadTook(settings.priority)
+                Result.success(workDataOf(SENT to true))
+            }
+            // The tries' pause grows by 30 s; past five minutes the next try waits five, a work of its own.
+            UploadResult.RETRY ->
+                if (runAttemptCount < LAST_GROWING_TRY) {
+                    Result.retry()
+                } else {
+                    app.cutoffRepository.uploadLater()
+                    Result.success()
+                }
             UploadResult.GIVE_UP -> Result.failure()
         }
     }
@@ -54,5 +65,8 @@ class UploadWorker(
     companion object {
         /** True in a success's output when the site took the snapshot. */
         const val SENT = "sent"
+
+        /** The try whose pause would pass five minutes: 30 s more for each one before it. */
+        const val LAST_GROWING_TRY = 10
     }
 }

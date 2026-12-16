@@ -3,6 +3,7 @@ package com.dchernykh.chronometer.data
 import android.content.Context
 import android.util.Log
 import androidx.room.withTransaction
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -26,8 +27,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
-/** Orchestrates the durable-first recording sequence for each cutoff. */
+/**
+ * Orchestrates the durable-first recording sequence for each cutoff. Its many functions are the
+ * one place that changes the cutoffs, their files and their upload together, under one lock.
+ */
+@Suppress("TooManyFunctions")
 class CutoffRepository(
     private val context: Context,
     private val db: AppDatabase,
@@ -283,20 +289,62 @@ class CutoffRepository(
         }
 
     /**
+     * The site took an upload carrying [priority] (spec 002, R2): recorded, and when the setting
+     * changed meanwhile, the next upload follows it with a new revision -- after the work running,
+     * never in its place.
+     */
+    suspend fun uploadTook(priority: Int) =
+        mutationMutex.withLock {
+            settingsStore.recordSentPriority(priority)
+            val settings = settingsStore.load()
+            if (settings.priority != priority && settings.isUploadReady) {
+                settingsStore.nextClientRevision()
+                enqueueUpload(ExistingWorkPolicy.APPEND_OR_REPLACE)
+            }
+        }
+
+    /** A failing upload past its growing pauses: the next try in five minutes, a work of its own. */
+    fun uploadLater() {
+        enqueueUpload(ExistingWorkPolicy.APPEND_OR_REPLACE, delayMinutes = LATER_MINUTES)
+    }
+
+    /**
+     * At start: a priority the site has not taken -- saved just before the app was killed, or
+     * changed while the site could not be reached -- goes with the next revision (spec 002, R2).
+     * One never sent since this version waits for the first cutoff, which carries it.
+     */
+    suspend fun sendAPriorityTheSiteLacks() =
+        mutationMutex.withLock {
+            val settings = settingsStore.load()
+            val sent = settingsStore.sentPriority() ?: return@withLock
+            val wouldSend = dao.getAll().isNotEmpty() || settingsStore.allowsEmptySnapshot()
+            if (sent != settings.priority && settings.isUploadReady && wouldSend) {
+                settingsStore.nextClientRevision()
+                enqueueUpload()
+            }
+        }
+
+    /**
      * An upload that cannot be queued is no file problem, so it is no file warning: it is
      * logged, and the next change or settings save queues it again.
      */
     @Suppress("TooGenericExceptionCaught")
-    private fun enqueueUpload() {
+    private fun enqueueUpload(
+        policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE,
+        delayMinutes: Long = 0,
+    ) {
         val request =
             OneTimeWorkRequestBuilder<UploadWorker>()
+                .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
+                // 30 s, then 30 s more each try, never doubling to hours (spec 002, R2).
+                .setBackoffCriteria(BackoffPolicy.LINEAR, BACKOFF_SECONDS, TimeUnit.SECONDS)
                 .setConstraints(
                     Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
                 ).build()
         try {
             WorkManager
                 .getInstance(context)
-                .enqueueUniqueWork(UPLOAD_WORK, ExistingWorkPolicy.REPLACE, request)
+                .enqueueUniqueWork(UPLOAD_WORK, policy, request)
         } catch (failure: Exception) {
             Log.w(TAG, "upload not queued", failure)
         }
@@ -307,6 +355,8 @@ class CutoffRepository(
         internal val mutationMutex = Mutex()
 
         private const val UPLOAD_WORK = "chronometer_upload"
+        private const val BACKOFF_SECONDS = 30L
+        private const val LATER_MINUTES = 5L
 
         /** One competition's files, moved into backup/ by a new competition. */
         private val SET_ASIDE = listOf(StartProtocolFile.NAME, RawFiles.CHIP_READS, RawFiles.BEAM_BREAKS)

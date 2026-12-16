@@ -9,6 +9,7 @@ import androidx.work.workDataOf
 import com.dchernykh.chronometer.ChronometerApp
 import com.dchernykh.chronometer.data.CutoffEvent
 import com.dchernykh.chronometer.data.CutoffRepository
+import com.dchernykh.chronometer.data.PRIORITY_DEFAULT
 import com.dchernykh.chronometer.data.UploadErrorStore
 import com.dchernykh.chronometer.ui.UploadStatus
 import com.dchernykh.chronometer.ui.uploadDiagnosticsOf
@@ -324,5 +325,80 @@ class UploadIntegrationTest {
             // A retry goes back to the queue, shown as "Upload: queued".
             assertEquals(UploadStatus.PENDING, uploadStatusOf(listOf(info)))
             assertTrue(uploadDiagnosticsOf(listOf(info), error).error!!.contains("HTTP 500"))
+        }
+
+    @Test
+    fun aSuccessRecordsThePriorityItCarried() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(200))
+            configureUpload(pointNumber = 0)
+            repository.record("11", CutoffEvent.NEXT_LAP)
+            app.settingsStore.save(app.settingsStore.load().copy(priority = 2))
+
+            assertEquals(snapshotSent, runWorker())
+
+            assertTrue(
+                server
+                    .takeRequest(5, TimeUnit.SECONDS)!!
+                    .body
+                    .readUtf8()
+                    .contains("\"priority\":2"),
+            )
+            assertEquals(2, app.settingsStore.sentPriority())
+        }
+
+    @Test
+    fun aPriorityChangedWhileAnUploadFlewFollowsItWithANewRevision() =
+        runTest {
+            configureUpload(pointNumber = 0)
+            repository.record("11", CutoffEvent.NEXT_LAP)
+            app.settingsStore.save(app.settingsStore.load().copy(priority = 2))
+            val revision = app.settingsStore.clientRevision()
+            val queued = uploadWork().size
+
+            app.cutoffRepository.uploadTook(PRIORITY_DEFAULT) // the upload carried the old number
+
+            assertEquals(PRIORITY_DEFAULT, app.settingsStore.sentPriority())
+            assertEquals(revision + 1, app.settingsStore.clientRevision())
+            assertTrue(uploadWork().size > queued)
+        }
+
+    @Test
+    fun aTryPastTheGrowingPausesEndsAndTheNextWaitsFiveMinutes() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(503))
+            configureUpload(pointNumber = 0)
+            repository.record("11", CutoffEvent.NEXT_LAP)
+            val worker =
+                TestListenableWorkerBuilder<UploadWorker>(app)
+                    .setRunAttemptCount(UploadWorker.LAST_GROWING_TRY)
+                    .build()
+
+            assertEquals(ListenableWorker.Result.success(), worker.doWork())
+
+            assertTrue(uploadWork().any { it.state == WorkInfo.State.ENQUEUED })
+        }
+
+    @Test
+    fun aPriorityTheSiteLacksIsSentAtStartAndOneNeverSentWaits() =
+        runTest {
+            configureUpload(pointNumber = 0)
+            repository.record("11", CutoffEvent.NEXT_LAP)
+            WorkManager
+                .getInstance(app)
+                .cancelAllWork()
+                .result
+                .get()
+            val revision = app.settingsStore.clientRevision()
+
+            repository.sendAPriorityTheSiteLacks() // never sent since this version: waits
+            assertEquals(revision, app.settingsStore.clientRevision())
+
+            app.settingsStore.recordSentPriority(PRIORITY_DEFAULT)
+            app.settingsStore.save(app.settingsStore.load().copy(priority = 2)) // then the app was killed
+            repository.sendAPriorityTheSiteLacks()
+
+            assertEquals(revision + 2, app.settingsStore.clientRevision()) // the save's, and the start's
+            assertTrue(uploadWork().any { it.state == WorkInfo.State.ENQUEUED })
         }
 }
