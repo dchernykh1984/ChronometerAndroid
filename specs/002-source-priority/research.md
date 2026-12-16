@@ -34,7 +34,9 @@ Facts about the app are from its code on 2026-12-14 (main 779f19b).
   and enqueues the next upload with `ExistingWorkPolicy.APPEND_OR_REPLACE`, so the work running is not cancelled.
   A failure retries with a linear backoff from 30 s (set on the work, where today WorkManager's default doubles to
   five hours), and from the tenth try the worker ends and enqueues the next with a five-minute delay, as each try
-  so queued does in its turn, so no pause is longer than the desktop's five minutes, nor shorter once it is reached; a refusal keeps today's stop: nothing loops.
+  so queued does in its turn, so no pause is longer than the desktop's five minutes, nor shorter once it is
+  reached; the failure's reason goes with the next try, so the main screen still says it. A refusal keeps today's
+  stop: nothing loops.
 - **At start** (the view model's `init`, beside `chips.ensureMap()`): a configured upload that would send a
   snapshot, whose `sentPriority` differs from the setting or is unknown, enqueues one with the next revision -- a
   priority saved just before the app was killed still reaches the site. A save that changes the priority marks
