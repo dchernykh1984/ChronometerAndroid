@@ -17,7 +17,7 @@
     <string name="token">Токен отправки</string>
     <string name="point_number">Номер контрольной точки</string>
     <string name="priority">Приоритет (%1$d-%2$d)</string>
-    <string name="priority_hint">Чем меньше, тем больше доверия этому хронометру среди источников хронометража мероприятия</string>
+    <string name="priority_hint">Чем меньше, тем больше доверия этому хронометру среди источников хронометража соревнования</string>
     <string name="priority_refused">Целое число от %1$d до %2$d</string>
     <string name="device_uuid">UUID устройства</string>
     <string name="generate">Сгенерировать</string>
