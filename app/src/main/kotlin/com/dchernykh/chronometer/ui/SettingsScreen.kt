@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dchernykh.chronometer.R
 import com.dchernykh.chronometer.data.AppLanguage
 import com.dchernykh.chronometer.data.DEAD_TIME_RANGE_S
+import com.dchernykh.chronometer.data.PRIORITY_RANGE
 import com.dchernykh.chronometer.data.Settings
 import com.dchernykh.chronometer.data.ThemeMode
 import com.dchernykh.chronometer.data.isUploadConfigured
@@ -161,6 +162,7 @@ fun SettingsScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth().testTag("pointField"),
             )
+            PriorityField(settings.priority) { settings = settings.copy(priority = it) }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -463,4 +465,41 @@ private fun saveApplyingLanguage(
  * Hidden, an unfit one is not stored: the store keeps the dead time it has.
  */
 private fun Settings.canBeSaved(): Boolean =
-    !(sendEnabled && !isUploadConfigured) && (cutoffSource != SourceKind.CHIPS || deadTimeS in DEAD_TIME_RANGE_S)
+    !(sendEnabled && !isUploadConfigured) &&
+        (cutoffSource != SourceKind.CHIPS || deadTimeS in DEAD_TIME_RANGE_S) &&
+        priority in PRIORITY_RANGE
+
+/**
+ * How far this chronometer is trusted among the event's timing sources (spec 002, FR-001, FR-005):
+ * digits only, and a number out of the range refused, saying why, with Save off.
+ */
+@Composable
+private fun PriorityField(
+    priority: Int,
+    onChange: (Int) -> Unit,
+) {
+    val refused = priority !in PRIORITY_RANGE
+    OutlinedTextField(
+        // Cleared, the field stays empty: a "0" before the cursor would make 3 typed read 30.
+        value = if (priority == 0) "" else priority.toString(),
+        onValueChange = { typed -> onChange(typed.filter(Char::isDigit).take(PRIORITY_DIGITS).toIntOrNull() ?: 0) },
+        label = { Text(stringResource(R.string.priority, PRIORITY_RANGE.first, PRIORITY_RANGE.last)) },
+        supportingText = {
+            Text(
+                if (refused) {
+                    stringResource(R.string.priority_refused, PRIORITY_RANGE.first, PRIORITY_RANGE.last)
+                } else {
+                    stringResource(R.string.priority_hint)
+                },
+                modifier = Modifier.testTag("priorityNote"),
+            )
+        },
+        isError = refused,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth().testTag("priorityField"),
+    )
+}
+
+// One digit more than the range has, so 100 typed is refused aloud rather than cut to 10.
+private const val PRIORITY_DIGITS = 3
