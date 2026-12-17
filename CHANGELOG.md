@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.1](https://github.com/dchernykh1984/ChronometerAndroid/compare/chronometer-android-v0.12.0...chronometer-android-v0.12.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **settings:** a point or a minus typed into the priority stays as typed and is refused with its words -- 1.5 read 15 and -5 read 5 in silence ([5118970](https://github.com/dchernykh1984/ChronometerAndroid/commit/51189700ecd2b2e3ce9d6a4552b798f42257c3c9))
+
 ## [0.12.0](https://github.com/dchernykh1984/ChronometerAndroid/compare/chronometer-android-v0.11.3...chronometer-android-v0.12.0) (2026-12-17)
 
 
