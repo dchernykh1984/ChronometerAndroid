@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.12.0](https://github.com/dchernykh1984/ChronometerAndroid/compare/chronometer-android-v0.11.3...chronometer-android-v0.12.0) (2026-12-17)
+
+
+### Features
+
+* **files:** results.source.txt beside results.txt names the chronometer's device, priority, stream and point, written apart from every press by a writer of its own that writes only what differs, with a warning of its own when it cannot ([25b11b7](https://github.com/dchernykh1984/ChronometerAndroid/commit/25b11b71647ed20a07fa2dc035097bab35ddfb72))
+* **settings:** a Priority field, 1-99 with its hint, refusing aloud what is out of the range and holding Save back until it is fixed ([96436fb](https://github.com/dchernykh1984/ChronometerAndroid/commit/96436fbb8f039589cf12aee8d40c145824f91615))
+* **settings:** the chronometer's priority among the timing sources, 1-99 and 50 by default, its change raising the revision and making what the site holds unknown in one save ([0d5a1ed](https://github.com/dchernykh1984/ChronometerAndroid/commit/0d5a1ed5acb3f95fdb05ea7c0846469d4d4365ef))
+* **upload:** every upload carries the chronometer's priority, the client sending what one settings' read names ([eb34c7c](https://github.com/dchernykh1984/ChronometerAndroid/commit/eb34c7ca87ed0d6e722eec2850ffc8aa841e1963))
+* **upload:** what the site took is recorded, a priority changed meanwhile follows with a new revision, one the site lacks goes at start, and a failing upload never waits over five minutes ([69fd9a0](https://github.com/dchernykh1984/ChronometerAndroid/commit/69fd9a074d37cc3b5337d3ae28c0c76bf8730835))
+
+
+### Bug Fixes
+
+* **files:** the sidecar's device id is cut at 64 characters as the generator and the site count them, never inside a character's surrogate pair (review) ([f35c29b](https://github.com/dchernykh1984/ChronometerAndroid/commit/f35c29bdb43469b2f7e12b63190296c4b2fb24e3))
+* **files:** the sidecar's warning reads as one sentence, and the protocol may not take the priority into account rather than not learn it (review) ([e5b173a](https://github.com/dchernykh1984/ChronometerAndroid/commit/e5b173af3f2075e75c30a6156cb732c753510803))
+* **settings:** a priority saved while a beam or chip batch takes its revision raises it under one lock, so the two never write one number and the site never keeps the old priority (review) ([a49cc78](https://github.com/dchernykh1984/ChronometerAndroid/commit/a49cc78e1bc79a18236c808ae534450cb7badc88))
+* **settings:** the Kazakh refusal names the range as its label does, 1-99, with no word that must agree with the numbers it is given (review) ([feb1cf5](https://github.com/dchernykh1984/ChronometerAndroid/commit/feb1cf55b25f4eaf4724a0e4a9fb2e4dfb3c5806))
+* **settings:** the priority's hint says competition, as every other word of the app does, not event (review) ([2835845](https://github.com/dchernykh1984/ChronometerAndroid/commit/2835845e0450f7461de94f4ccd35824a8055ee7f))
+* **upload:** every try after the growing pauses waits five minutes, the pauses never starting over from 30 s in a long outage (review) ([8a90fee](https://github.com/dchernykh1984/ChronometerAndroid/commit/8a90feedb7ee66444364eadc01462d180994b4b4))
+* **upload:** the reason of the last failure stays on the main screen while the next try waits five minutes, as it did while the tries were retries of one work (review) ([0b1cf63](https://github.com/dchernykh1984/ChronometerAndroid/commit/0b1cf639d29dc06cbcb7f5c5cca0240b63948ec6))
+* **upload:** the upload that follows a priority changed in flight takes the place of the one the site took, so a refusal of it is shown, never hidden behind that one's sent line (review) ([07554cf](https://github.com/dchernykh1984/ChronometerAndroid/commit/07554cf40f8dfa9dee57fd876e40862722aeab2e))
+
 ## [0.11.3](https://github.com/dchernykh1984/ChronometerAndroid/compare/chronometer-android-v0.11.2...chronometer-android-v0.11.3) (2026-11-26)
 
 
