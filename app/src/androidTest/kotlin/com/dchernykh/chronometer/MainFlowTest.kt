@@ -673,6 +673,13 @@ class MainFlowTest {
         replaceSettingsText("priorityField", "100")
         assertEquals("100", editableTextOf("priorityField"))
         composeRule.onNodeWithTag("saveButton").performScrollTo().assertIsNotEnabled()
+        // A point or a minus is kept as typed and refused, not dropped: "1.5" never reads 15, nor "-5" 5.
+        for (typed in listOf("1.5", "-5")) {
+            replaceSettingsText("priorityField", typed)
+            assertEquals(typed, editableTextOf("priorityField"))
+            waitForText(localizedString(AppLanguage.EN, R.string.priority_refused, 1, 99))
+            composeRule.onNodeWithTag("saveButton").performScrollTo().assertIsNotEnabled()
+        }
         replaceSettingsText("priorityField", "7")
         waitForText(localizedString(AppLanguage.EN, R.string.priority_hint))
         saveSettings()

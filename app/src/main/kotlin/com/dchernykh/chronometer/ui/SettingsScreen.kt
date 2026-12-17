@@ -472,7 +472,7 @@ private fun Settings.canBeSaved(): Boolean =
 
 /**
  * How far this chronometer is trusted among the event's timing sources (spec 002, FR-001, FR-005):
- * digits only, and a number out of the range refused, saying why, with Save off.
+ * what is not a whole number of the range -- out of it, "1.5", "-5" -- refused, saying why, with Save off.
  */
 @Composable
 private fun PriorityField(
@@ -487,6 +487,7 @@ private fun PriorityField(
         label = stringResource(R.string.priority, PRIORITY_RANGE.first, PRIORITY_RANGE.last),
         tag = "priorityField",
         onChange = onChange,
+        keepsOtherCharacters = true,
         note = {
             Text(
                 if (refused) {
