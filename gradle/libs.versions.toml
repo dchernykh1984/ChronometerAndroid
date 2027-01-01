@@ -8,9 +8,9 @@
 # is configured to ignore those majors (.github/dependabot.yml).
 agp = "8.13.2"
 kotlin = "2.2.21"
-ksp = "2.3.14"
+ksp = "2.3.16"
 junit = "4.13.2"
-ktlint-gradle = "14.2.0"
+ktlint-gradle = "15.0.1"
 detekt = "1.23.8"
 kover = "0.9.11"
 # Pinned to the compileSdk-36-compatible AndroidX train: the 2026 releases
