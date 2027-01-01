@@ -75,7 +75,9 @@ before merge. The built-in `/code-review` skill is available for the diff review
 assembleDebug/Release), `connected` instrumented tests on a **phone** (pixel_6,
 API 34) and a **tablet** (pixel_c, API 30), CodeQL `Analyze (java-kotlin)`,
 `osv-scan`, `pre-commit`, `actionlint`, `commitizen`. Releases are cut by
-release-please (`chore(main): release chronometer-android x.y.z`).
+release-please (`chore(main): release chronometer-android x.y.z`). Only the ten newest
+stay: each release deletes the older ones with their APKs, their tags stay
+(`keep-ten-releases` in `release-please.yml`).
 
 Take the verdict from the rollup rather than `gh pr checks`, whose per-check status lags
 and can still say `pending` long after a job has finished - which reads like a hung
